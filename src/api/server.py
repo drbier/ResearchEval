@@ -8114,6 +8114,50 @@ ${scopedHtml}
                 ]);
                 userLibraryFolders = Array.from(merged).sort((a, b) => a.localeCompare(b));
                 try {
+                    localStorage.setItem(getLibraryFoldersStorageKey(), JSON.stringify(userLibraryFolders));
+                } catch (e) {}
+            }
+
+            function selectLibraryFolder(folderKey) {
+                activeLibraryFolderFilter = folderKey;
+                renderLibraryFolderBar();
+                applyLibraryFiltersAndSort();
+            }
+
+            function promptCreateLibraryFolder() {
+                const name = prompt('Enter a new folder name (e.g. CVD, Oncology, Nephrology):');
+                if (!name) return;
+                const clean = name.trim();
+                if (!clean) return;
+                if (!userLibraryFolders.includes(clean)) {
+                    saveUserLibraryFolders([...userLibraryFolders, clean]);
+                }
+                activeLibraryFolderFilter = clean;
+                renderLibraryFolderBar();
+                applyLibraryFiltersAndSort();
+            }
+
+            async function deleteLibraryFolder(folderName, e) {
+                if (e) e.stopPropagation();
+                const inFolder = (cachedUserLibraryItems || []).filter(i => (i.folder || '') === folderName);
+                const msg = inFolder.length > 0
+                    ? `Remove folder "${folderName}"? Its ${inFolder.length} paper(s) will be moved to Unfiled (not deleted).`
+                    : `Remove empty folder "${folderName}"?`;
+                if (!confirm(msg)) return;
+
+                // Unfile all items in this folder
+                for (const item of inFolder) {
+                    await moveLibraryItemToFolder(item.paper_id, '', true);
+                }
+                saveUserLibraryFolders(userLibraryFolders.filter(f => f !== folderName));
+                if (activeLibraryFolderFilter === folderName) {
+                    activeLibraryFolderFilter = '__ALL__';
+                }
+                renderLibraryFolderBar();
+                applyLibraryFiltersAndSort();
+            }
+
+            function renderLibraryFolderBar() {
                 const bar = document.getElementById('libraryFolderBar');
                 if (!bar) return;
 
