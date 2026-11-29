@@ -3491,7 +3491,7 @@ def index_page():
                                             <span>🎯</span> <span>Editorial Angle / Focus Prompt</span>
                                             <span class="font-normal text-[11px] text-slate-400 dark:text-slate-500">(Optional — tell your voice what point to emphasize)</span>
                                         </label>
-                                        <button type="button" onclick="const el=document.getElementById('commentaryCustomPrompt'); if(el){el.value='';}" class="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer transition" title="Clear editorial prompt">Clear</button>
+                                        <button type="button" onclick="const el=document.getElementById('commentaryCustomPrompt'); if(el){el.value=''; schedulePersistUserCommentary();}" class="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer transition" title="Clear editorial prompt">Clear</button>
                                     </div>
                                     <textarea id="commentaryCustomPrompt" rows="2" maxlength="1000" oninput="schedulePersistUserCommentary()" onkeydown="if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();generateClinicalCommentary();}" class="w-full text-xs font-sans text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-sky-500 resize-y" placeholder="Optional: Tell your voice what to focus on (e.g., &quot;I am frustrated that people still believe IVC raises ferritin when the opposite is true. We are harming patients.&quot;) — Ctrl+Enter to generate"></textarea>
                                 </div>
@@ -7845,6 +7845,10 @@ ${scopedHtml}
                         ta.value = '';
                         updateCommentaryCharCount();
                     }
+                    const promptEl = document.getElementById('commentaryCustomPrompt');
+                    if (promptEl) {
+                        promptEl.value = '';
+                    }
                 }
                 ['', 'thinking_'].forEach(prefix => {
                     const qcSec = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
@@ -8046,10 +8050,8 @@ ${scopedHtml}
                     injectMethodologicalScorecard(container, data.rule_evaluations);
                 }
 
-                // Reset Ask conversational interface & editorial prompt for new paper
+                // Reset Ask conversational interface for new paper
                 resetAskChat();
-                const customPromptEl = document.getElementById('commentaryCustomPrompt');
-                if (customPromptEl) customPromptEl.value = '';
 
                 // Populate Thinking & Audit Trail view (Behavior 3)
                 renderThinkingAudit(data);
@@ -10078,6 +10080,9 @@ ${scopedHtml}
                         formData.append('user_uid', currentUser.uid || 'anonymous');
                         formData.append('user_email', currentUser.email || 'unauthenticated');
                     }
+
+                    // Persist prompt immediately to user library so editorial angle is saved before generation completes
+                    persistUserCommentaryToLibrary(false);
 
                     const resp = await fetch('/generate-commentary', {
                         method: 'POST',
