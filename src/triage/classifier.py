@@ -145,7 +145,8 @@ class TriageEngine:
             header_and_methods = (doc_header + " " + design_scope_text).lower()
             is_clinical_interventional = any(k in header_and_methods for k in [
                 "trial", "phase i", "phase ii", "phase 1", "phase 2", "pilot study",
-                "chemotherapy", "folfox", "bevacizumab", "dose escalation", "adverse events"
+                "chemotherapy", "folfox", "bevacizumab", "dose escalation", "adverse events",
+                "prospective cohort", "retrospective cohort", "cohort study", "hazard ratio", "follow-up"
             ])
             if not is_clinical_interventional and "systematic review" not in design_scope_text:
                 scores["FW_J"] += 15
