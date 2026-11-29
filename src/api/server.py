@@ -7774,10 +7774,15 @@ ${scopedHtml}
                 }
                 ['', 'thinking_'].forEach(prefix => {
                     const qcSec = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
+                    const badge = document.getElementById(prefix ? `${prefix}QcIntegrityBadge` : 'qcIntegrityBadge');
                     const summaryVerdict = document.getElementById(prefix ? `${prefix}QcSummaryVerdict` : 'qcSummaryVerdict');
                     const caveatBox = document.getElementById(prefix ? `${prefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
                     const feed = document.getElementById(prefix ? `${prefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
                     if (qcSec) qcSec.classList.add('hidden');
+                    if (badge) {
+                        badge.innerText = 'Pending';
+                        badge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700';
+                    }
                     if (summaryVerdict) summaryVerdict.innerText = '';
                     if (caveatBox) {
                         caveatBox.innerHTML = '';
@@ -8109,50 +8114,6 @@ ${scopedHtml}
                 ]);
                 userLibraryFolders = Array.from(merged).sort((a, b) => a.localeCompare(b));
                 try {
-                    localStorage.setItem(getLibraryFoldersStorageKey(), JSON.stringify(userLibraryFolders));
-                } catch (e) {}
-            }
-
-            function selectLibraryFolder(folderKey) {
-                activeLibraryFolderFilter = folderKey;
-                renderLibraryFolderBar();
-                applyLibraryFiltersAndSort();
-            }
-
-            function promptCreateLibraryFolder() {
-                const name = prompt('Enter a new folder name (e.g. CVD, Oncology, Nephrology):');
-                if (!name) return;
-                const clean = name.trim();
-                if (!clean) return;
-                if (!userLibraryFolders.includes(clean)) {
-                    saveUserLibraryFolders([...userLibraryFolders, clean]);
-                }
-                activeLibraryFolderFilter = clean;
-                renderLibraryFolderBar();
-                applyLibraryFiltersAndSort();
-            }
-
-            async function deleteLibraryFolder(folderName, e) {
-                if (e) e.stopPropagation();
-                const inFolder = (cachedUserLibraryItems || []).filter(i => (i.folder || '') === folderName);
-                const msg = inFolder.length > 0
-                    ? `Remove folder "${folderName}"? Its ${inFolder.length} paper(s) will be moved to Unfiled (not deleted).`
-                    : `Remove empty folder "${folderName}"?`;
-                if (!confirm(msg)) return;
-
-                // Unfile all items in this folder
-                for (const item of inFolder) {
-                    await moveLibraryItemToFolder(item.paper_id, '', true);
-                }
-                saveUserLibraryFolders(userLibraryFolders.filter(f => f !== folderName));
-                if (activeLibraryFolderFilter === folderName) {
-                    activeLibraryFolderFilter = '__ALL__';
-                }
-                renderLibraryFolderBar();
-                applyLibraryFiltersAndSort();
-            }
-
-            function renderLibraryFolderBar() {
                 const bar = document.getElementById('libraryFolderBar');
                 if (!bar) return;
 
@@ -9933,13 +9894,23 @@ ${scopedHtml}
                 if (qcBtnText) qcBtnText.innerText = "Auditing (temp=0.0)...";
                 if (qcBtnTextThinking) qcBtnTextThinking.innerText = "Auditing (temp=0.0)...";
 
-                const qcSecCommentary = document.getElementById('qcAuditSection');
-                const qcSecThinking = document.getElementById('qcAuditThinkingContainer');
-                if (sourceOrigin === 'thinking' && qcSecThinking) {
-                    qcSecThinking.classList.remove('hidden');
-                    qcSecThinking.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                } else if (qcSecCommentary) {
-                    qcSecCommentary.classList.remove('hidden');
+                const activePrefix = (sourceOrigin === 'thinking') ? 'thinking_' : '';
+                const targetQcSec = document.getElementById(activePrefix ? `${activePrefix}QcAuditSection` : 'qcAuditSection');
+                const targetBadge = document.getElementById(activePrefix ? `${activePrefix}QcIntegrityBadge` : 'qcIntegrityBadge');
+                const targetVerdict = document.getElementById(activePrefix ? `${activePrefix}QcSummaryVerdict` : 'qcSummaryVerdict');
+                const targetCaveat = document.getElementById(activePrefix ? `${activePrefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
+                const targetFeed = document.getElementById(activePrefix ? `${activePrefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
+
+                if (targetBadge) {
+                    targetBadge.innerText = '⏳ Auditing Manuscript...';
+                    targetBadge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border border-sky-300 dark:border-sky-700';
+                }
+                if (targetVerdict) targetVerdict.innerText = 'Cross-checking all quantitative figures, tables, methodological caveats, and epistemic boundaries against the full manuscript...';
+                if (targetCaveat) { targetCaveat.innerHTML = ''; targetCaveat.classList.add('hidden'); }
+                if (targetFeed) targetFeed.innerHTML = '';
+                if (targetQcSec) {
+                    targetQcSec.classList.remove('hidden');
+                    if (sourceOrigin === 'thinking') targetQcSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
 
                 try {
