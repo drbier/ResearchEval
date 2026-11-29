@@ -76,9 +76,14 @@ class PaperFetcher:
             pmcid = pmc_match.group(1)
             return self._fetch_pmc_fulltext(pmcid, raw_clean)
 
-        # 3. Check for PubMed (PMID) URL or numeric PMID (including 'PMID 12345678', 'PMID: 12345678')
-        pmid_match = re.search(r'pubmed\.ncbi\.nlm\.nih\.gov/(\d+)', raw_clean, re.IGNORECASE) or \
-                     re.search(r'\b(?:PMID[:\s]*)?(\d{6,9})\b', raw_clean, re.IGNORECASE)
+        # 3. Check for PubMed (PMID) URL, explicit 'PMID: 12345678', or bare numeric PMID
+        # Guard: NEVER match arbitrary 6-9 digit numbers embedded in non-PubMed journal URLs (e.g. jamanetwork.com/.../2844764)
+        pmid_match = (
+            re.search(r'(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d+)', raw_clean, re.IGNORECASE)
+            or re.search(r'europepmc\.org/(?:article|abstract)/med/(\d+)', raw_clean, re.IGNORECASE)
+            or re.search(r'\bPMID[:\s#]+(\d{6,9})\b', raw_clean, re.IGNORECASE)
+            or re.match(r'^(\d{6,9})$', raw_clean)
+        )
         if pmid_match:
             pmid = pmid_match.group(1)
             return self._fetch_pubmed_id(pmid, raw_clean)
@@ -157,9 +162,14 @@ class PaperFetcher:
                 "message": f"Full text is available on PubMed Central (PMC{pmcid}) via PubMed API."
             }
 
-        # 3. PubMed (PMID) URL or numeric PMID
-        pmid_match = re.search(r'pubmed\.ncbi\.nlm\.nih\.gov/(\d+)', raw_clean, re.IGNORECASE) or \
-                     re.search(r'\b(?:PMID[:\s]*)?(\d{6,9})\b', raw_clean, re.IGNORECASE)
+        # 3. PubMed (PMID) URL, explicit 'PMID: 12345678', or bare numeric PMID
+        # Guard: NEVER match arbitrary 6-9 digit numbers embedded in non-PubMed journal URLs (e.g. jamanetwork.com/.../2844764)
+        pmid_match = (
+            re.search(r'(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov/pubmed)/(\d+)', raw_clean, re.IGNORECASE)
+            or re.search(r'europepmc\.org/(?:article|abstract)/med/(\d+)', raw_clean, re.IGNORECASE)
+            or re.search(r'\bPMID[:\s#]+(\d{6,9})\b', raw_clean, re.IGNORECASE)
+            or re.match(r'^(\d{6,9})$', raw_clean)
+        )
         if pmid_match:
             pmid = pmid_match.group(1)
             return self._check_pubmed_availability(pmid, raw_clean)
