@@ -8098,6 +8098,44 @@ ${scopedHtml}
             let activeLibraryFolderFilter = '__ALL__'; // '__ALL__' | '__UNFILED__' | '<folderName>'
 
             function suggestFolderFromTriage(triage) {
+                if (!triage || !Array.isArray(triage.sub_feature_tags)) return '';
+                const tags = triage.sub_feature_tags;
+                if (tags.includes('+TAG_CARDIOLOGY')) return 'CVD';
+                if (tags.includes('+TAG_ONCOLOGY') || tags.includes('+TAG_IMMUNOTHERAPY')) return 'Oncology';
+                if (tags.includes('+TAG_NEPHROLOGY')) return 'Nephrology';
+                if (tags.includes('+TAG_NEUROLOGY')) return 'Neurology';
+                return '';
+            }
+
+            function getLibraryFoldersStorageKey() {
+                return currentUser && currentUser.uid ? ('fact_library_folders_' + currentUser.uid) : 'fact_library_folders_anon';
+            }
+
+            function loadUserLibraryFoldersLocal() {
+                try {
+                    const raw = localStorage.getItem(getLibraryFoldersStorageKey());
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed)) return parsed.filter(Boolean);
+                    }
+                } catch (e) {}
+                return [];
+            }
+
+            function saveUserLibraryFolders(folders) {
+                const unique = Array.from(new Set(folders.map(f => String(f || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+                userLibraryFolders = unique;
+                try {
+                    localStorage.setItem(getLibraryFoldersStorageKey(), JSON.stringify(unique));
+                } catch (e) {}
+                if (fbDb && currentUser && currentUser.uid) {
+                    fbDb.collection('users').doc(currentUser.uid).set({ library_folders: unique }, { merge: true })
+                        .catch(err => console.warn('[Firestore] Folder list sync note:', err));
+                }
+            }
+
+            function syncFoldersFromItemsAndCloud(items, cloudFolders) {
+                const merged = new Set([
                     ...loadUserLibraryFoldersLocal(),
                     ...(Array.isArray(cloudFolders) ? cloudFolders : []),
                     ...(items || []).map(i => (i.folder || '').trim()).filter(Boolean)
