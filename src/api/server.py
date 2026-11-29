@@ -10012,6 +10012,10 @@ ${scopedHtml}
                     }
 
                     const commentaryVal = document.getElementById('commentaryTextarea')?.value || '';
+                    const analysisVal = getRawAppraisalMarkdown() || '';
+                    const normTypo = (s) => String(s || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-');
+                    const normComm = normTypo(commentaryVal);
+                    const normAnal = normTypo(analysisVal);
 
                     let discrepanciesHtml = '';
                     if (discrepancies.length === 0) {
@@ -10022,7 +10026,7 @@ ${scopedHtml}
                             </div>
                         `;
                     } else {
-                        discrepanciesHtml = discrepancies.map((d, idx) => {
+                        const cardsHtml = discrepancies.map((d, idx) => {
                             const isRed = (d.severity || '').toUpperCase() === 'RED';
                             const category = (d.category || 'ANALYSIS').replace(/_/g, ' ');
                             const scope = (d.scope || 'LOCALIZED_CLAIM').replace(/_/g, ' ');
@@ -10042,8 +10046,11 @@ ${scopedHtml}
                                 `;
                             }
 
-                            // Guard: Only show one-click Apply Fix when quoted_claim is an exact substring of #commentaryTextarea
-                            const canAutoApply = Boolean(commentaryVal.trim() && d.quoted_claim && commentaryVal.includes(d.quoted_claim));
+                            const normQuote = normTypo(d.quoted_claim || '');
+                            const canApplyCommentary = Boolean(normComm.trim() && normQuote && normComm.includes(normQuote));
+                            const canApplyAnalysis = Boolean(normAnal.trim() && normQuote && normAnal.includes(normQuote));
+                            const applyTarget = canApplyCommentary ? 'commentary' : (canApplyAnalysis ? 'analysis' : '');
+                            const applyLabel = canApplyCommentary ? 'Apply to Commentary' : (canApplyAnalysis ? 'Apply to Analysis' : '');
 
                             return `
                                 <div class="p-3.5 rounded-lg border ${isRed ? 'border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20' : 'border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20'} space-y-2 text-xs">
@@ -10072,15 +10079,32 @@ ${scopedHtml}
                                                 <span class="text-[10px] font-bold text-sky-900 dark:text-sky-300 uppercase block">Suggested Alignment:</span>
                                                 <p class="text-xs text-sky-950 dark:text-sky-200 font-serif italic">${escapeHtml(d.suggested_edit)}</p>
                                             </div>
-                                            ${canAutoApply ? `
-                                            <button type="button" onclick="applyQCSuggestion(${idx})" class="shrink-0 px-2.5 py-1 rounded bg-white dark:bg-slate-850 hover:bg-sky-600 hover:text-white text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 text-[11px] font-semibold transition shadow-2xs cursor-pointer">
-                                                Apply Fix
+                                            ${applyTarget ? `
+                                            <button type="button" onclick="applyQCSuggestion(${idx}, '${applyTarget}')" class="shrink-0 px-2.5 py-1 rounded bg-white dark:bg-slate-850 hover:bg-sky-600 hover:text-white text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 text-[11px] font-semibold transition shadow-2xs cursor-pointer">
+                                                ${applyLabel}
                                             </button>` : ''}
                                         </div>
                                     ` : ''}
                                 </div>
                             `;
                         }).join('');
+
+                        const hasComm = Boolean(commentaryVal.trim());
+                        const bulkBarHtml = `
+                            <div class="p-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span class="font-semibold text-emerald-900 dark:text-emerald-200">✨ Incorporate all ${discrepancies.length} QC finding(s) via Review-First Update:</span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="incorporateAllQCFixes('analysis')" class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer">
+                                        Update Clinical Analysis
+                                    </button>
+                                    ${hasComm ? `
+                                    <button type="button" onclick="incorporateAllQCFixes('commentary')" class="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer">
+                                        Update Commentary
+                                    </button>` : ''}
+                                </div>
+                            </div>
+                        `;
+                        discrepanciesHtml = bulkBarHtml + cardsHtml;
                     }
 
                     // Collapsible Verified Claims Ledger
@@ -10132,22 +10156,76 @@ ${scopedHtml}
                 }
             }
 
-            function applyQCSuggestion(index) {
+            function applyQCSuggestion(index, target = 'commentary') {
                 if (!lastQCAuditData || !lastQCAuditData.discrepancies || !lastQCAuditData.discrepancies[index]) return;
                 const d = lastQCAuditData.discrepancies[index];
-                const ta = document.getElementById('commentaryTextarea');
-                if (!ta || !d.quoted_claim || !d.suggested_edit) return;
+                if (!d.quoted_claim || !d.suggested_edit) return;
 
-                const currentVal = ta.value;
-                if (currentVal.includes(d.quoted_claim)) {
-                    ta.value = currentVal.replace(d.quoted_claim, d.suggested_edit);
-                    updateCommentaryCharCount();
-                    alert("Applied suggestion to your commentary draft!");
-                } else {
-                    ta.value = currentVal + "\n\n" + d.suggested_edit;
-                    updateCommentaryCharCount();
-                    alert("Added suggested alignment to the end of your draft.");
+                const normTypo = (s) => String(s || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-');
+                const replaceSmart = (source, quote, repl) => {
+                    if (source.includes(quote)) return source.replace(quote, repl);
+                    const nSrc = normTypo(source);
+                    const nQ = normTypo(quote);
+                    const pos = nSrc.indexOf(nQ);
+                    if (pos !== -1) return source.slice(0, pos) + repl + source.slice(pos + quote.length);
+                    return null;
+                };
+
+                if (target === 'analysis') {
+                    const currentMd = getRawAppraisalMarkdown();
+                    const updated = replaceSmart(currentMd, d.quoted_claim, d.suggested_edit);
+                    if (!updated) {
+                        incorporateAllQCFixes('analysis');
+                        return;
+                    }
+                    appraisalPrevBackup = { target: 'analysis', markdown: currentMd };
+                    if (window.ResearchAppState) window.ResearchAppState.lastAppraisalMarkdown = updated;
+                    const container = document.getElementById('outputMarkdown');
+                    if (container) {
+                        container.innerHTML = renderAnchoredMarkdown(updated);
+                        container.querySelectorAll('a').forEach(a => {
+                            a.setAttribute('target', '_blank');
+                            a.setAttribute('rel', 'noopener noreferrer');
+                            a.classList.add('doi-link');
+                        });
+                    }
+                    document.getElementById('appraisalUndoUpdateBtn')?.classList.remove('hidden');
+                    alert("Applied fix to your Clinical Analysis!");
+                    return;
                 }
+
+                const ta = document.getElementById('commentaryTextarea');
+                if (!ta) return;
+                const updated = replaceSmart(ta.value, d.quoted_claim, d.suggested_edit);
+                if (updated) {
+                    appraisalPrevBackup = { target: 'commentary', markdown: ta.value };
+                    ta.value = updated;
+                    updateCommentaryCharCount();
+                    document.getElementById('appraisalUndoUpdateBtn')?.classList.remove('hidden');
+                    alert("Applied fix to your Commentary draft!");
+                } else {
+                    incorporateAllQCFixes('commentary');
+                }
+            }
+
+            function incorporateAllQCFixes(target = 'analysis') {
+                if (!lastQCAuditData || !Array.isArray(lastQCAuditData.discrepancies) || lastQCAuditData.discrepancies.length === 0) {
+                    alert("No QC discrepancies available to incorporate.");
+                    return;
+                }
+                const lines = lastQCAuditData.discrepancies.map((d, i) =>
+                    `${i + 1}. [${d.severity || 'YELLOW'} - ${d.category || 'ISSUE'}] Audited claim: "${d.quoted_claim || ''}" | Manuscript evidence: ${d.manuscript_evidence || ''} | Suggested fix: ${d.suggested_edit || ''}`
+                );
+                const critiquePrompt = `Please verify and incorporate the following Adversarial QC Audit findings into the ${target === 'commentary' ? 'Commentary' : 'Clinical Analysis'}:\n\n${lines.join('\n')}`;
+
+                // Open the Review-First Challenge / Update panel and submit automatically
+                toggleAppraisalDiscussPanel(true);
+                const targetSel = document.getElementById('appraisalDiscussTarget');
+                if (targetSel) targetSel.value = target;
+                const inp = document.getElementById('appraisalDiscussInput');
+                if (inp) inp.value = critiquePrompt;
+                document.getElementById('appraisalDiscussPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                submitAppraisalDiscuss();
             }
 
             // Initialize Clinician Voice Profile from Local Storage on Load
