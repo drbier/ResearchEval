@@ -3455,19 +3455,29 @@ def index_page():
                                             <span class="text-[11px] text-slate-400 dark:text-slate-500 font-sans hidden sm:inline">Ready to copy for colleagues or newsletters</span>
                                         </div>
                                         <div class="flex items-center gap-2">
-                                            <label for="commentaryBoxIconSelect" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Export Icon:</label>
-                                            <select id="commentaryBoxIconSelect" onchange="setCommentaryBoxIcon(this.value)" class="text-xs bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-1 text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs" title="Choose the icon shown in the exported Commentary header">
+                                            <label for="commentaryBoxIconInput" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Icon:</label>
+                                            <input
+                                                id="commentaryBoxIconInput"
+                                                type="text"
+                                                value="✍️"
+                                                maxlength="8"
+                                                oninput="setCommentaryBoxIcon(this.value)"
+                                                placeholder="None"
+                                                title="Type or paste any emoji (press Win + . on Windows or Ctrl + Cmd + Space on Mac). Leave empty for no icon."
+                                                class="w-11 text-center text-sm bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded px-1 py-0.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500 shadow-2xs"
+                                            />
+                                            <select id="commentaryBoxIconPreset" onchange="if (this.value !== '__custom__') { setCommentaryBoxIcon(this.value); this.value='__custom__'; }" class="text-[11px] bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded px-1 py-1 text-slate-500 dark:text-slate-400 cursor-pointer shadow-2xs" title="Quick presets (or click the icon box and press Win + . for any emoji)">
+                                                <option value="__custom__">Presets ▾</option>
                                                 <option value="✍️">✍️ Pen</option>
                                                 <option value="🔬">🔬 Microscope</option>
                                                 <option value="🩺">🩺 Stethoscope</option>
+                                                <option value="☕">☕ Coffee</option>
                                                 <option value="🧠">🧠 Brain</option>
                                                 <option value="❤️">❤️ Heart</option>
-                                                <option value="🌿">🌿 Integrative</option>
+                                                <option value="🌿">🌿 Botanical</option>
                                                 <option value="⚖️">⚖️ Evidence</option>
                                                 <option value="💡">💡 Insight</option>
-                                                <option value="📌">📌 Pin</option>
-                                                <option value="☕">☕ Lifestyle</option>
-                                                <option value="">None (No Icon)</option>
+                                                <option value="">✕ No Icon</option>
                                             </select>
                                             <button onclick="copyCommentaryToClipboard()" id="copyCommentaryBtn" class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer">
                                                 <span>📋</span> <span id="copyCommentaryBtnText">Copy Post</span>
@@ -8088,44 +8098,6 @@ ${scopedHtml}
             let activeLibraryFolderFilter = '__ALL__'; // '__ALL__' | '__UNFILED__' | '<folderName>'
 
             function suggestFolderFromTriage(triage) {
-                if (!triage || !Array.isArray(triage.sub_feature_tags)) return '';
-                const tags = triage.sub_feature_tags;
-                if (tags.includes('+TAG_CARDIOLOGY')) return 'CVD';
-                if (tags.includes('+TAG_ONCOLOGY') || tags.includes('+TAG_IMMUNOTHERAPY')) return 'Oncology';
-                if (tags.includes('+TAG_NEPHROLOGY')) return 'Nephrology';
-                if (tags.includes('+TAG_NEUROLOGY')) return 'Neurology';
-                return '';
-            }
-
-            function getLibraryFoldersStorageKey() {
-                return currentUser && currentUser.uid ? ('fact_library_folders_' + currentUser.uid) : 'fact_library_folders_anon';
-            }
-
-            function loadUserLibraryFoldersLocal() {
-                try {
-                    const raw = localStorage.getItem(getLibraryFoldersStorageKey());
-                    if (raw) {
-                        const parsed = JSON.parse(raw);
-                        if (Array.isArray(parsed)) return parsed.filter(Boolean);
-                    }
-                } catch (e) {}
-                return [];
-            }
-
-            function saveUserLibraryFolders(folders) {
-                const unique = Array.from(new Set(folders.map(f => String(f || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
-                userLibraryFolders = unique;
-                try {
-                    localStorage.setItem(getLibraryFoldersStorageKey(), JSON.stringify(unique));
-                } catch (e) {}
-                if (fbDb && currentUser && currentUser.uid) {
-                    fbDb.collection('users').doc(currentUser.uid).set({ library_folders: unique }, { merge: true })
-                        .catch(err => console.warn('[Firestore] Folder list sync note:', err));
-                }
-            }
-
-            function syncFoldersFromItemsAndCloud(items, cloudFolders) {
-                const merged = new Set([
                     ...loadUserLibraryFoldersLocal(),
                     ...(Array.isArray(cloudFolders) ? cloudFolders : []),
                     ...(items || []).map(i => (i.folder || '').trim()).filter(Boolean)
@@ -9837,22 +9809,23 @@ ${scopedHtml}
 
             // Commentary & Adversarial QC Execution Functions
             function getCommentaryBoxIcon() {
-                const sel = document.getElementById('commentaryBoxIconSelect');
-                if (sel) return sel.value;
+                const inp = document.getElementById('commentaryBoxIconInput');
+                if (inp) return inp.value.trim();
                 const saved = localStorage.getItem('fact_commentary_icon');
                 return saved !== null ? saved : '✍️';
             }
 
             function setCommentaryBoxIcon(icon) {
-                try { localStorage.setItem('fact_commentary_icon', icon); } catch (e) {}
-                const sel = document.getElementById('commentaryBoxIconSelect');
-                if (sel && sel.value !== icon) sel.value = icon;
+                const clean = String(icon || '').trim();
+                try { localStorage.setItem('fact_commentary_icon', clean); } catch (e) {}
+                const inp = document.getElementById('commentaryBoxIconInput');
+                if (inp && inp.value !== clean) inp.value = clean;
             }
 
             (function initCommentaryBoxIcon() {
                 const saved = localStorage.getItem('fact_commentary_icon');
-                const sel = document.getElementById('commentaryBoxIconSelect');
-                if (sel && saved !== null) sel.value = saved;
+                const inp = document.getElementById('commentaryBoxIconInput');
+                if (inp && saved !== null) inp.value = saved;
             })();
 
             function updateCommentaryCharCount() {
