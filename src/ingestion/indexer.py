@@ -784,9 +784,114 @@ def detect_page_column_split(lines: List[Dict[str, Any]], width: float, height: 
                         return u_split_x, True
     return split_x, is_two_col
 
-def extract_clean_page_lines(page, textpage=None, page_num: int = 1) -> List[Dict[str, Any]]:
-    """Extract individual text lines with exact bounding boxes, accurately isolating sidebars from main columns."""
+def _detect_wide_table_bboxes(page) -> List[Tuple[float, float, float, float]]:
+    """
+    Use PyMuPDF's geometric table detector to locate wide multi-column tables (>= 3 cols, >= 3 rows,
+    width >= 45% of page width) so they bypass two-column prose cleaving and are reconstructed row-by-row.
+    """
+    bboxes: List[Tuple[float, float, float, float]] = []
+    try:
+        w = float(page.rect.width)
+        finder = page.find_tables()
+        for tbl in getattr(finder, "tables", []) or []:
+            x0, y0, x1, y1 = [float(v) for v in tbl.bbox]
+            if (x1 - x0) < (0.45 * w):
+                continue
+            row_count = getattr(tbl, "row_count", 0) or 0
+            col_count = getattr(tbl, "col_count", 0) or 0
+            if row_count >= 3 and col_count >= 3:
+                bboxes.append((x0, y0, x1, y1))
+    except Exception:
+        return []
+    return bboxes
+
+
+def _reconstruct_table_block_from_lines(in_lines: List[Dict[str, Any]], table_bbox: Tuple[float, float, float, float]) -> Optional[Tuple[Any, ...]]:
+    """
+    Reconstruct a wide multi-column PDF table row-by-row from clean PyMuPDF span coordinates,
+    joining distinct columns on each horizontal baseline with ' | ' (zero vertical column splitting).
+    """
+    if not in_lines:
+        return None
+
+    frags: List[Dict[str, Any]] = []
+    for l in in_lines:
+        spans = l.get("spans") or []
+        if not spans:
+            t = clean_ocr_text(l.get("text", ""))
+            if t:
+                frags.append({"text": t, "bbox": list(l["bbox"])})
+            continue
+        valid = [s for s in spans if s.get("text", "").strip()]
+        if not valid:
+            continue
+        valid.sort(key=lambda s: s["bbox"][0])
+        curr = {"text": valid[0]["text"].strip(), "bbox": list(valid[0]["bbox"])}
+        for s in valid[1:]:
+            st = s["text"].strip()
+            if not st:
+                continue
+            # Merge spans within the same cell (horizontal gap <= 5pt on same baseline)
+            if (s["bbox"][0] - curr["bbox"][2]) <= 5.0 and abs(s["bbox"][1] - curr["bbox"][1]) <= 4.0:
+                sep = "" if (curr["text"].endswith(("(", "-", "/")) or st.startswith((")", ",", ".", ";", "%"))) else " "
+                curr["text"] += sep + st
+                curr["bbox"][2] = max(curr["bbox"][2], s["bbox"][2])
+                curr["bbox"][3] = max(curr["bbox"][3], s["bbox"][3])
+            else:
+                if curr["text"]:
+                    frags.append(curr)
+                curr = {"text": st, "bbox": list(s["bbox"])}
+        if curr["text"]:
+            frags.append(curr)
+
+    if not frags:
+        return None
+
+    frags.sort(key=lambda f: ((f["bbox"][1] + f["bbox"][3]) / 2.0, f["bbox"][0]))
+    rows: List[Dict[str, Any]] = []
+    for f in frags:
+        ym = (f["bbox"][1] + f["bbox"][3]) / 2.0
+        if rows and abs(ym - rows[-1]["ym"]) <= 4.5:
+            rows[-1]["items"].append(f)
+        else:
+            rows.append({"ym": ym, "items": [f]})
+
+    row_texts: List[str] = []
+    for r in rows:
+        items = sorted(r["items"], key=lambda i: i["bbox"][0])
+        line_str = clean_ocr_text(" | ".join(i["text"] for i in items if i["text"]))
+        if line_str:
+            row_texts.append(line_str)
+
+    if not row_texts:
+        return None
+
+    block_text = "\n".join(row_texts)
+    tx0, ty0, tx1, ty1 = table_bbox
+    metrics = {
+        "font_size": 8.5,
+        "vgap": 0.0,
+        "line_count": len(row_texts),
+        "is_reconstructed_table": True
+    }
+    return (tx0, ty0, tx1, ty1, block_text, 0, 0, metrics)
+
+
+def extract_clean_page_lines(page, textpage=None, page_num: int = 1, exclude_bboxes: Optional[List[Tuple[float, float, float, float]]] = None) -> List[Dict[str, Any]]:
+    """Extract individual text lines with exact bounding boxes, accurately isolating sidebars and wide tables from main columns."""
     raw_lines = extract_raw_page_lines(page, textpage=textpage, page_num=page_num)
+    if exclude_bboxes:
+        filtered_raw = []
+        for l in raw_lines:
+            cx = (l["bbox"][0] + l["bbox"][2]) / 2.0
+            cy = (l["bbox"][1] + l["bbox"][3]) / 2.0
+            in_tbl = any(
+                (bx0 - 6.0) <= cx <= (bx1 + 6.0) and (by0 - 6.0) <= cy <= (by1 + 6.0)
+                for (bx0, by0, bx1, by1) in exclude_bboxes
+            )
+            if not in_tbl:
+                filtered_raw.append(l)
+        raw_lines = filtered_raw
     width = float(page.rect.width)
     height = float(page.rect.height)
     
@@ -1022,9 +1127,24 @@ def cluster_column_lines(lines: List[Dict[str, Any]], max_vgap: float = 14.0, pa
     return blocks
 
 def decompose_page_into_blocks(page, textpage=None, page_num: int = 1) -> List[Any]:
-    """Deconstructs page lines into strictly column-isolated blocks in true academic reading order."""
-    lines = extract_clean_page_lines(page, textpage=textpage, page_num=page_num)
-    if not lines:
+    """Deconstructs page lines into strictly column-isolated blocks in true academic reading order, preserving wide tables row-by-row."""
+    wide_table_bboxes = _detect_wide_table_bboxes(page)
+    table_blocks: List[Any] = []
+    if wide_table_bboxes:
+        raw_all = extract_raw_page_lines(page, textpage=textpage, page_num=page_num)
+        for tb in wide_table_bboxes:
+            bx0, by0, bx1, by1 = tb
+            in_lines = [
+                l for l in raw_all
+                if (bx0 - 6.0) <= ((l["bbox"][0] + l["bbox"][2]) / 2.0) <= (bx1 + 6.0)
+                and (by0 - 6.0) <= ((l["bbox"][1] + l["bbox"][3]) / 2.0) <= (by1 + 6.0)
+            ]
+            t_blk = _reconstruct_table_block_from_lines(in_lines, tb)
+            if t_blk is not None:
+                table_blocks.append(t_blk)
+
+    lines = extract_clean_page_lines(page, textpage=textpage, page_num=page_num, exclude_bboxes=wide_table_bboxes if table_blocks else None)
+    if not lines and not table_blocks:
         return page.get_text("blocks", textpage=textpage) if textpage else page.get_text("blocks")
         
     width = float(page.rect.width)
@@ -1044,9 +1164,12 @@ def decompose_page_into_blocks(page, textpage=None, page_num: int = 1) -> List[A
         col1_blocks = cluster_column_lines(col1_lines, max_vgap=14.0, page_width=width)
         col2_blocks = cluster_column_lines(col2_lines, max_vgap=14.0, page_width=width)
         bot_full = cluster_column_lines([l for l in full_lines if l["bbox"][1] > top_split_y], max_vgap=18.0, page_width=width)
-        result_blocks = top_full + col1_blocks + col2_blocks + bot_full
+        top_tables = [tb for tb in table_blocks if tb[1] <= top_split_y]
+        bot_tables = [tb for tb in table_blocks if tb[1] > top_split_y]
+        result_blocks = sorted(top_full + top_tables, key=lambda b: b[1]) + col1_blocks + col2_blocks + sorted(bot_full + bot_tables, key=lambda b: b[1])
     else:
-        result_blocks = cluster_column_lines(full_lines, max_vgap=14.0, page_width=width)
+        prose_blocks = cluster_column_lines(full_lines, max_vgap=14.0, page_width=width)
+        result_blocks = sorted(prose_blocks + table_blocks, key=lambda b: b[1])
         
     # Append isolated sidebar blocks after main prose
     if side4_lines:
@@ -1437,7 +1560,7 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
                         return True
                     return False
 
-                if active_table_anchor and (page_num <= active_table_page + 1) and is_table_content_block(block_text):
+                if active_table_anchor and (page_num <= active_table_page + 1) and (metrics.get("is_reconstructed_table") or is_table_content_block(block_text)):
                     active_table_page = page_num
                     t_meta = indexed_doc.anchor_metadata.get(active_table_anchor)
                     if t_meta:
@@ -1479,7 +1602,7 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
                     and not re.match(r'^(?:Conclusions?:|Results?:|Methods?:|Background?:|Introduction:)', lines[0], re.IGNORECASE)
                 )
 
-                if current_section != "Abstract" and (is_dense_numeric_table or is_compressed_leading_table):
+                if current_section != "Abstract" and (metrics.get("is_reconstructed_table") or is_dense_numeric_table or is_compressed_leading_table):
                     item_type = "table"
                     idx_num = 0
                     anchor_id = f"[{current_section}, Table p{page_num}_{int(b[1])}]"
