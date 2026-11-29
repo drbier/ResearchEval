@@ -213,7 +213,7 @@ class TriageEngine:
             "+TAG_CROSSOVER": ["cross-over", "crossover", "switched to", "subsequent therapy", "treatment switching"],
             "+TAG_SAFETY_HARMS": ["adverse events", "toxicities", "treatment-emergent", "grade 3", "grade 4", "discontinuation", "harms"],
             "+TAG_IMMUNOTHERAPY": ["irecist", "pembrolizumab", "nivolumab", "atezolizumab", "checkpoint inhibitor", "pd-1", "pd-l1", "ctla-4"],
-            "+TAG_ONCOLOGY": ["overall survival", "progression-free", "recist", "tumor", "tumour", "hazard ratio", "metastatic", "cancer"],
+            "+TAG_ONCOLOGY": ["progression-free", "recist", "tumor", "tumour", "metastatic", "carcinoma", "oncology", "chemotherapy", "mammography", "dcis", "lymphoma", "leukemia", "melanoma", "sarcoma"],
             "+TAG_SUBGROUP": ["subgroup", "post-hoc", "sub-analysis", "interaction test", "heterogeneity of treatment effect"],
             "+TAG_LIQUID_BIOPSY_CTDNA": ["ctdna", "liquid biopsy", "cell-free dna", "cfdna", "vaf", "chip mutation"],
             "+TAG_COMPOSITE": ["composite endpoint", "composite outcome", "mace", "disease-free survival", "event-free survival"],
@@ -221,9 +221,9 @@ class TriageEngine:
             "+TAG_EHR_CLAIMS": ["electronic health records", "ehr", "claims database", "administrative data", "registry linkage", "icd-9", "icd-10"],
             "+TAG_SURVEY": ["survey", "questionnaire", "likert scale", "response rate", "respondents"],
             "+TAG_IMMORTAL_TIME_RISK": ["immortal time", "time-dependent covariate", "landmark analysis", "time from diagnosis to treatment"],
-            "+TAG_CARDIOLOGY": ["cardiovascular", "mace", "heart failure", "myocardial infarction", "ejection fraction", "lvef", "kccq", "nyha", "stemi", "revascularization"],
+            "+TAG_CARDIOLOGY": ["cardiovascular", "mace", "heart failure", "myocardial infarction", "ejection fraction", "lvef", "kccq", "nyha", "stemi", "revascularization", "endothelial", "atherosclerosis"],
             "+TAG_NEPHROLOGY": ["egfr", "kidney disease", "renal", "proteinuria", "creatinine", "esrd", "dialysis", "nephropathy"],
-            "+TAG_NEUROLOGY": ["edss", "multiple sclerosis", "stroke", "nihss", "disability progression", "relapse rate", "parkinson", "alzheimer"],
+            "+TAG_NEUROLOGY": ["edss", "multiple sclerosis", "stroke", "nihss", "disability progression", "relapse rate", "parkinson", "alzheimer", "dementia", "cognitive", "cerebrovascular"],
             "+TAG_SURROGATE_ENDPOINT": ["surrogate endpoint", "surrogate", "progression-free", "pfs", "dfs", "event-free", "hba1c", "ldl-c", "blood pressure", "biomarker endpoint"],
             "+TAG_PHARMACOLOGIC": ["placebo", "tablet", "capsule", "infusion", "intravenous", "twice daily", "once daily", "oral", "pharmacotherapy", "medication", "supplementation", "tamoxifen", "statin", "inhibitor", "monoclonal antibody", "chemotherapy", "dose"]
         }

@@ -8089,7 +8089,7 @@ ${scopedHtml}
                     const title = titleMatch ? titleMatch[1].replace(/^\*+|\*+$/g, '').trim() : (data.filename || 'Clinical Analysis');
                     
                     const totalPages = data.total_pages || (data.anchor_index ? Math.max(...Object.values(data.anchor_index).map(a => a.page || 1), 1) : 1);
-                    const suggestedFolder = suggestFolderFromTriage(data.triage);
+                    const suggestedFolder = suggestFolderFromTriage(data.triage, title);
                     const payload = {
                         user_uid: currentUser.uid,
                         paper_id: paperId,
@@ -8150,13 +8150,21 @@ ${scopedHtml}
             let userLibraryFolders = [];
             let activeLibraryFolderFilter = '__ALL__'; // '__ALL__' | '__UNFILED__' | '<folderName>'
 
-            function suggestFolderFromTriage(triage) {
+            function suggestFolderFromTriage(triage, title = '') {
+                const t = String(title || '').toLowerCase();
+                if (t) {
+                    if (/\b(?:dementia|alzheimer|cognitive|parkinson|stroke|cerebrovascular|multiple\s+sclerosis|migraine|epilepsy|neurolog|neurodegenerat)\b/.test(t)) return 'Neurology';
+                    if (/\b(?:cardiovascular|endothelial|heart\s+failure|myocardial|coronary|hypertension|blood\s+pressure|statin|cholesterol|atherosclerosis|atrial\s+fibrillation|vascular)\b/.test(t)) return 'CVD';
+                    if (/\b(?:cancer|carcinoma|dcis|tumou?r|oncolog|mammograph|melanoma|leukemia|lymphoma|chemotherapy|tamoxifen|durvalumab|metasta)\b/.test(t)) return 'Oncology';
+                    if (/\b(?:kidney|renal|nephro|dialysis|egfr|albuminuria)\b/.test(t)) return 'Nephrology';
+                    if (/\b(?:diabetes|obesity|metabolic|insulin|hba1c|thyroid|osteopor)\b/.test(t)) return 'Metabolic';
+                }
                 if (!triage || !Array.isArray(triage.sub_feature_tags)) return '';
                 const tags = triage.sub_feature_tags;
+                if (tags.includes('+TAG_NEUROLOGY')) return 'Neurology';
                 if (tags.includes('+TAG_CARDIOLOGY')) return 'CVD';
                 if (tags.includes('+TAG_ONCOLOGY') || tags.includes('+TAG_IMMUNOTHERAPY')) return 'Oncology';
                 if (tags.includes('+TAG_NEPHROLOGY')) return 'Nephrology';
-                if (tags.includes('+TAG_NEUROLOGY')) return 'Neurology';
                 return '';
             }
 
@@ -8463,7 +8471,7 @@ ${scopedHtml}
                         : '';
 
                     const currentFolder = (item.folder || '').trim();
-                    const suggestedFolder = (item.suggested_folder || '').trim();
+                    const suggestedFolder = suggestFolderFromTriage(item.triage, item.title) || (item.suggested_folder || '').trim();
                     const encPaperId = encodeURIComponent(item.paper_id || '');
                     const encCacheKey = encodeURIComponent(item.global_cache_key || '');
                     const encSuggestedFolder = encodeURIComponent(suggestedFolder);
