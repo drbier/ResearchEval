@@ -1020,6 +1020,7 @@ class SaveAppraisalRequest(BaseModel):
     active_rules_detail: Optional[List[Dict[str, Any]]] = None
     thought_output: Optional[str] = ""
     commentary: Optional[str] = ""
+    commentary_prompt: Optional[str] = ""
     therapeutic_lens: Optional[str] = "integrative"
     qc_audit: Optional[Dict[str, Any]] = None
     is_public_oa: Optional[bool] = True
@@ -1075,21 +1076,29 @@ async def save_appraisal_endpoint(req: SaveAppraisalRequest):
     user_record_path = os.path.join(user_dir, f"{clean_paper_id}.json")
 
     existing_folder = ""
+    existing_commentary = ""
+    existing_commentary_prompt = ""
     if os.path.exists(user_record_path):
         try:
             with open(user_record_path, "r", encoding="utf-8") as ef:
-                existing_folder = json.load(ef).get("folder", "") or ""
+                ex_rec = json.load(ef)
+                existing_folder = ex_rec.get("folder", "") or ""
+                existing_commentary = ex_rec.get("commentary", "") or ""
+                existing_commentary_prompt = ex_rec.get("commentary_prompt", "") or ""
         except Exception:
             existing_folder = ""
 
     resolved_folder = req.folder if req.folder is not None else existing_folder
+    resolved_commentary = req.commentary if (req.commentary is not None and req.commentary != "") else existing_commentary
+    resolved_commentary_prompt = req.commentary_prompt if (req.commentary_prompt is not None and req.commentary_prompt != "") else existing_commentary_prompt
 
     user_record = {
         "paper_id": req.paper_id,
         "title": req.title,
         "filename": req.filename,
         "therapeutic_lens": req.therapeutic_lens,
-        "commentary": req.commentary,
+        "commentary": resolved_commentary,
+        "commentary_prompt": resolved_commentary_prompt,
         "qc_audit": req.qc_audit,
         "global_cache_key": tier_b_key if req.is_public_oa else "",
         "anchor_hash": req.anchor_hash,
@@ -1149,6 +1158,41 @@ async def get_user_appraisals_endpoint(user_uid: str = Query(...)):
     # Sort descending by updated_at
     appraisals.sort(key=lambda x: x.get("updated_at", 0), reverse=True)
     return {"appraisals": appraisals}
+
+class UpdateUserCommentaryRequest(BaseModel):
+    user_uid: str
+    paper_id: str
+    commentary: Optional[str] = None
+    commentary_prompt: Optional[str] = None
+    appraisal_markdown: Optional[str] = None
+
+
+@app.post("/user-appraisal-commentary")
+async def update_user_appraisal_commentary_endpoint(req: UpdateUserCommentaryRequest):
+    """Persist personal commentary, editorial prompt, and/or updated analysis to a user's private Tier A Library record."""
+    clean_uid = (req.user_uid or "").strip()
+    if not clean_uid:
+        raise HTTPException(status_code=400, detail="Missing user_uid")
+    clean_paper_id = re.sub(r'[^\w\.-]', '_', (req.paper_id or "").strip())
+    user_record_path = os.path.join(DATA_DIR, "user_libraries", clean_uid, f"{clean_paper_id}.json")
+    if not os.path.exists(user_record_path):
+        return {"status": "not_found", "paper_id": req.paper_id}
+    try:
+        with open(user_record_path, "r", encoding="utf-8") as f:
+            rec = json.load(f)
+        if req.commentary is not None:
+            rec["commentary"] = req.commentary
+        if req.commentary_prompt is not None:
+            rec["commentary_prompt"] = req.commentary_prompt
+        if req.appraisal_markdown is not None and req.appraisal_markdown.strip():
+            rec["appraisal_markdown"] = req.appraisal_markdown
+            rec["final_markdown"] = req.appraisal_markdown
+        rec["updated_at"] = time.time()
+        atomic_write_file(user_record_path, json.dumps(rec, ensure_ascii=False, indent=2).encode("utf-8"))
+        return {"status": "success", "paper_id": req.paper_id, "has_commentary": bool(rec.get("commentary"))}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed updating commentary: {e}")
+
 
 @app.post("/user-appraisal-folder")
 async def update_user_appraisal_folder_endpoint(req: UpdateAppraisalFolderRequest):
@@ -3444,7 +3488,7 @@ def index_page():
                                         </label>
                                         <button type="button" onclick="const el=document.getElementById('commentaryCustomPrompt'); if(el){el.value='';}" class="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer transition" title="Clear editorial prompt">Clear</button>
                                     </div>
-                                    <textarea id="commentaryCustomPrompt" rows="2" maxlength="1000" onkeydown="if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();generateClinicalCommentary();}" class="w-full text-xs font-sans text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-sky-500 resize-y" placeholder="Optional: Tell your voice what to focus on (e.g., &quot;I am frustrated that people still believe IVC raises ferritin when the opposite is true. We are harming patients.&quot;) — Ctrl+Enter to generate"></textarea>
+                                    <textarea id="commentaryCustomPrompt" rows="2" maxlength="1000" oninput="schedulePersistUserCommentary()" onkeydown="if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();generateClinicalCommentary();}" class="w-full text-xs font-sans text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-sky-500 resize-y" placeholder="Optional: Tell your voice what to focus on (e.g., &quot;I am frustrated that people still believe IVC raises ferritin when the opposite is true. We are harming patients.&quot;) — Ctrl+Enter to generate"></textarea>
                                 </div>
 
                                 <!-- Editable Draft Commentary Panel -->
@@ -3474,7 +3518,7 @@ def index_page():
                                             </button>
                                         </div>
                                     </div>
-                                    <textarea id="commentaryTextarea" oninput="updateCommentaryCharCount()" class="w-full min-h-[160px] text-xs sm:text-sm font-sans leading-relaxed text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-1 focus:ring-sky-500 shadow-2xs resize-y" placeholder="Click 'Generate Commentary' above or write/paste your commentary here to run an adversarial audit..."></textarea>
+                                    <textarea id="commentaryTextarea" oninput="updateCommentaryCharCount(); schedulePersistUserCommentary();" class="w-full min-h-[160px] text-xs sm:text-sm font-sans leading-relaxed text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-1 focus:ring-sky-500 shadow-2xs resize-y" placeholder="Click 'Generate Commentary' above or write/paste your commentary here to run an adversarial audit..."></textarea>
                                     
                                     <div class="flex items-center justify-between pt-1">
                                         <span class="text-[11px] text-slate-400 font-mono" id="commentaryCharCount">0 characters</span>
@@ -5887,6 +5931,7 @@ ${scopedHtml}
                 }
                 const statusEl = document.getElementById('appraisalDiscussStatus');
                 if (statusEl) statusEl.innerText = `✓ ${targetLabel} updated! Prior QC cleared; ready for fresh audit.`;
+                persistUserCommentaryToLibrary(target !== 'commentary');
                 if (typeof switchLeftTab === 'function') {
                     switchLeftTab(target === 'commentary' ? 'commentary' : 'appraisal');
                 }
@@ -7812,6 +7857,18 @@ ${scopedHtml}
 
             function renderAppraisalResults(data) {
                 resetCommentaryAndQCPanels(true);
+                const promptEl = document.getElementById('commentaryCustomPrompt');
+                if (promptEl) promptEl.value = (typeof data.commentary_prompt === 'string') ? data.commentary_prompt : '';
+                if (typeof data.commentary === 'string' && data.commentary.trim()) {
+                    const ta = document.getElementById('commentaryTextarea');
+                    if (ta) {
+                        ta.value = data.commentary;
+                        updateCommentaryCharCount();
+                    }
+                }
+                if (window.ResearchAppState) {
+                    window.ResearchAppState.currentPaperId = data.paper_id || (data.filename || currentFilename || '').replace(/\.pdf$/i, '');
+                }
                 anchorIndex = data.anchor_index || {};
 
                 // Update Study Wonk Header Badge and Tooltip
@@ -8043,6 +8100,8 @@ ${scopedHtml}
                         rule_evaluations: data.rule_evaluations || [],
                         active_rules_detail: data.active_rules_detail || [],
                         thought_output: data.thought_output || '',
+                        commentary: document.getElementById('commentaryTextarea')?.value || data.commentary || '',
+                        commentary_prompt: document.getElementById('commentaryCustomPrompt')?.value || data.commentary_prompt || '',
                         therapeutic_lens: (typeof getEffectiveVoiceProfile === 'function' ? getEffectiveVoiceProfile().therapeutic_lens : (voiceProfileState && voiceProfileState.therapeutic_lens)) || 'integrative',
                         is_public_oa: data.is_public_oa !== false,
                         anchor_hash: data.anchor_hash || '',
@@ -8050,6 +8109,9 @@ ${scopedHtml}
                         global_cache_key: data.global_cache_key || '',
                         suggested_folder: suggestedFolder
                     };
+                    if (window.ResearchAppState) {
+                        window.ResearchAppState.currentPaperId = paperId;
+                    }
 
                     // Send to backend endpoint
                     fetch('/save-appraisal', {
@@ -8395,6 +8457,9 @@ ${scopedHtml}
                     const lensBadge = item.therapeutic_lens 
                         ? '<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 capitalize">' + escapeHtml(item.therapeutic_lens) + ' Lens</span>' 
                         : '';
+                    const commentaryBadge = item.has_commentary
+                        ? '<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">✍️ Commentary</span>'
+                        : '';
 
                     const currentFolder = (item.folder || '').trim();
                     const suggestedFolder = (item.suggested_folder || '').trim();
@@ -8420,6 +8485,7 @@ ${scopedHtml}
                         '      </span>',
                         '      ' + oaBadge,
                         '      ' + lensBadge,
+                        '      ' + commentaryBadge,
                         '      ' + suggestionChip,
                         '      <span class="text-[11px] text-slate-400 dark:text-slate-500">' + dateStr + ' ' + timeStr + '</span>',
                         '    </div>',
@@ -9937,6 +10003,46 @@ ${scopedHtml}
                 if (prev) prev.innerText = currentCommentaryBoxIcon || '∅';
             })();
 
+            let commentarySaveTimer = null;
+            function schedulePersistUserCommentary() {
+                if (commentarySaveTimer) clearTimeout(commentarySaveTimer);
+                commentarySaveTimer = setTimeout(() => persistUserCommentaryToLibrary(false), 1200);
+            }
+
+            async function persistUserCommentaryToLibrary(includeAnalysis = false) {
+                if (!currentUser || !currentUser.uid) return;
+                const paperId = (window.ResearchAppState && window.ResearchAppState.currentPaperId)
+                    || (currentFilename || '').replace(/\.pdf$/i, '');
+                if (!paperId) return;
+                const commentaryVal = document.getElementById('commentaryTextarea')?.value ?? '';
+                const promptVal = document.getElementById('commentaryCustomPrompt')?.value ?? '';
+                const body = {
+                    user_uid: currentUser.uid,
+                    paper_id: paperId,
+                    commentary: commentaryVal,
+                    commentary_prompt: promptVal
+                };
+                if (includeAnalysis) {
+                    const md = getRawAppraisalMarkdown();
+                    if (md) body.appraisal_markdown = md;
+                }
+                try {
+                    await fetch('/user-appraisal-commentary', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    });
+                    if (fbDb && currentUser.uid) {
+                        fbDb.collection('users').doc(currentUser.uid).collection('appraisals').doc(paperId).set({
+                            has_commentary: Boolean(commentaryVal.trim()),
+                            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+                        }, { merge: true }).catch(() => {});
+                    }
+                } catch (e) {
+                    console.warn('[Library] Commentary persist notice:', e);
+                }
+            }
+
             function updateCommentaryCharCount() {
                 const ta = document.getElementById('commentaryTextarea');
                 const cc = document.getElementById('commentaryCharCount');
@@ -10014,6 +10120,7 @@ ${scopedHtml}
                     }
                     // Clear any previous QC audit results so QC only runs when explicitly requested
                     resetCommentaryAndQCPanels(false);
+                    persistUserCommentaryToLibrary(false);
                 } catch (e) {
                     alert("Commentary generation failed: " + e.message);
                 } finally {
