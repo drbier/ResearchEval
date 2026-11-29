@@ -3449,14 +3449,30 @@ def index_page():
 
                                 <!-- Editable Draft Commentary Panel -->
                                 <div class="flex flex-col bg-slate-50 dark:bg-slate-950/70 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2.5">
-                                    <div class="flex items-center justify-between text-xs border-b border-slate-200 dark:border-slate-800 pb-2">
+                                    <div class="flex items-center justify-between gap-2 flex-wrap text-xs border-b border-slate-200 dark:border-slate-800 pb-2">
                                         <div class="flex items-center gap-2">
                                             <span class="font-bold text-slate-700 dark:text-slate-300">Draft Post (Editable)</span>
-                                            <span class="text-[11px] text-slate-400 dark:text-slate-500 font-sans">Ready to copy for colleagues or newsletters</span>
+                                            <span class="text-[11px] text-slate-400 dark:text-slate-500 font-sans hidden sm:inline">Ready to copy for colleagues or newsletters</span>
                                         </div>
-                                        <button onclick="copyCommentaryToClipboard()" id="copyCommentaryBtn" class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer">
-                                            <span>📋</span> <span id="copyCommentaryBtnText">Copy Post</span>
-                                        </button>
+                                        <div class="flex items-center gap-2">
+                                            <label for="commentaryBoxIconSelect" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Export Icon:</label>
+                                            <select id="commentaryBoxIconSelect" onchange="setCommentaryBoxIcon(this.value)" class="text-xs bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-1 text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs" title="Choose the icon shown in the exported Commentary header">
+                                                <option value="✍️">✍️ Pen</option>
+                                                <option value="🔬">🔬 Microscope</option>
+                                                <option value="🩺">🩺 Stethoscope</option>
+                                                <option value="🧠">🧠 Brain</option>
+                                                <option value="❤️">❤️ Heart</option>
+                                                <option value="🌿">🌿 Integrative</option>
+                                                <option value="⚖️">⚖️ Evidence</option>
+                                                <option value="💡">💡 Insight</option>
+                                                <option value="📌">📌 Pin</option>
+                                                <option value="☕">☕ Lifestyle</option>
+                                                <option value="">None (No Icon)</option>
+                                            </select>
+                                            <button onclick="copyCommentaryToClipboard()" id="copyCommentaryBtn" class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer">
+                                                <span>📋</span> <span id="copyCommentaryBtnText">Copy Post</span>
+                                            </button>
+                                        </div>
                                     </div>
                                     <textarea id="commentaryTextarea" oninput="updateCommentaryCharCount()" class="w-full min-h-[160px] text-xs sm:text-sm font-sans leading-relaxed text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 focus:outline-none focus:ring-1 focus:ring-sky-500 shadow-2xs resize-y" placeholder="Click 'Generate Commentary' above or write/paste your commentary here to run an adversarial audit..."></textarea>
                                     
@@ -7417,11 +7433,13 @@ ${escapeHtml(thought)}
                 function renderCommentaryBoxHtml(text) {
                     if (!text) return '';
                     const commentaryHtml = markdownToSemanticHtml(text);
+                    const chosenIcon = getCommentaryBoxIcon();
+                    const iconSpan = chosenIcon ? `<span>${escapeHtml(chosenIcon)}</span> ` : '';
 
                     return `
 <div class="fact-commentary-box" style="background-color:#f8fafc; border-left:4px solid ${themeTheme.header}; border-top:1px solid #e2e8f0; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; padding:18px 22px; margin-bottom:26px; border-radius:0 8px 8px 0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
     <div style="font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:${themeTheme.header}; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
-        <span>✍️</span> <span>Commentary</span>
+        ${iconSpan}<span>Commentary</span>
     </div>
     <div>
         ${commentaryHtml}
@@ -9818,6 +9836,25 @@ ${scopedHtml}
             }
 
             // Commentary & Adversarial QC Execution Functions
+            function getCommentaryBoxIcon() {
+                const sel = document.getElementById('commentaryBoxIconSelect');
+                if (sel) return sel.value;
+                const saved = localStorage.getItem('fact_commentary_icon');
+                return saved !== null ? saved : '✍️';
+            }
+
+            function setCommentaryBoxIcon(icon) {
+                try { localStorage.setItem('fact_commentary_icon', icon); } catch (e) {}
+                const sel = document.getElementById('commentaryBoxIconSelect');
+                if (sel && sel.value !== icon) sel.value = icon;
+            }
+
+            (function initCommentaryBoxIcon() {
+                const saved = localStorage.getItem('fact_commentary_icon');
+                const sel = document.getElementById('commentaryBoxIconSelect');
+                if (sel && saved !== null) sel.value = saved;
+            })();
+
             function updateCommentaryCharCount() {
                 const ta = document.getElementById('commentaryTextarea');
                 const cc = document.getElementById('commentaryCharCount');
