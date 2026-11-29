@@ -1662,6 +1662,7 @@ def index_page():
         <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png?v=2">
         <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=2">
         <script src="https://cdn.tailwindcss.com"></script>
+        <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
         <script>
             tailwind.config = {
                 darkMode: 'class'
@@ -3505,12 +3506,12 @@ def index_page():
                                                     <span id="commentaryIconPreview" class="text-sm leading-none">✍️</span>
                                                     <span class="text-[10px] text-slate-400">▾</span>
                                                 </button>
-                                                <div id="commentaryIconPickerPopover" class="hidden absolute right-0 mt-1.5 w-72 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl z-50 p-2.5 space-y-2 text-xs">
-                                                    <div class="flex items-center gap-1.5">
-                                                        <input id="commentaryIconSearch" type="text" oninput="renderCommentaryIconGrid(this.value)" placeholder="Search emoji (e.g. coffee, heart, sun)..." class="flex-1 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500" />
-                                                        <button type="button" onclick="selectCommentaryBoxIcon('')" class="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-700 text-slate-600 dark:text-slate-300 text-[11px] font-medium cursor-pointer shrink-0" title="Remove icon">None</button>
+                                                <div id="commentaryIconPickerPopover" class="hidden absolute right-0 mt-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl z-50 overflow-hidden text-xs">
+                                                    <div class="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+                                                        <span class="font-semibold text-slate-700 dark:text-slate-200 text-[11px]">Choose Any Emoji</span>
+                                                        <button type="button" onclick="selectCommentaryBoxIcon('')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-medium cursor-pointer" title="Remove icon">✕ No Icon</button>
                                                     </div>
-                                                    <div id="commentaryIconGrid" class="max-h-52 overflow-y-auto space-y-2 pr-0.5"></div>
+                                                    <emoji-picker id="commentaryEmojiPicker" class="light" style="width: 320px; height: 350px; --border-size: 0px;"></emoji-picker>
                                                 </div>
                                             </div>
                                             <button onclick="copyCommentaryToClipboard()" id="copyCommentaryBtn" class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer">
@@ -9902,37 +9903,6 @@ ${scopedHtml}
             }
 
             // Commentary & Adversarial QC Execution Functions
-            const COMMENTARY_EMOJI_CATALOG = [
-                { cat: 'Editorial & Science', items: [
-                    ['✍️', 'pen write commentary editorial'], ['🔬', 'microscope science lab research'], ['🩺', 'stethoscope doctor medical clinical'],
-                    ['⚖️', 'scale balance evidence justice'], ['📊', 'chart data stats graph'], ['📈', 'trend increase chart'],
-                    ['📉', 'decrease drop chart'], ['💡', 'lightbulb idea insight'], ['📌', 'pin takeaway highlight'],
-                    ['🔍', 'search inspect magnify'], ['🛡️', 'shield protect audit safety'], ['⚠️', 'warning caution alert'],
-                    ['✅', 'check verified pass'], ['🎯', 'target focus goal'], ['📚', 'books literature library'], ['🧪', 'test tube lab chemistry']
-                ]},
-                { cat: 'Body & Medicine', items: [
-                    ['🧠', 'brain neuro dementia memory cognitive'], ['❤️', 'heart cardiology cvd blood'], ['🫀', 'anatomical heart cardio'],
-                    ['🫁', 'lungs respiratory pulmonary'], ['🦴', 'bone osteoporosis skeleton'], ['🩸', 'blood glucose iron ferritin'],
-                    ['🧬', 'dna genetics oncology cancer'], ['🦠', 'microbe microbiome gut immune'], ['💊', 'pill medication drug pharma'],
-                    ['💉', 'syringe vaccine injection'], ['🩹', 'bandage wound healing'], ['👁️', 'eye vision ophthalmology'],
-                    ['🦷', 'tooth dental oral'], ['🩺', 'clinical exam'], ['🏥', 'hospital clinic care'], ['⚕️', 'medical caduceus staff']
-                ]},
-                { cat: 'Food, Drink & Nutrition', items: [
-                    ['☕', 'coffee mug hot steaming caffeine'], ['🍵', 'tea green matcha cup'], ['🫖', 'teapot tea brew'],
-                    ['🥗', 'salad nutrition diet greens'], ['🥦', 'broccoli vegetable cruciferous'], ['🫐', 'blueberry berries antioxidant'],
-                    ['🍓', 'strawberry fruit'], ['🥑', 'avocado healthy fat'], ['🍎', 'apple fruit'], ['🍋', 'lemon vitamin c citrus'],
-                    ['🧄', 'garlic herb'], ['🌶️', 'pepper chili spice'], ['🐟', 'fish omega 3 seafood'], ['🥚', 'egg protein'],
-                    ['🥜', 'nuts seeds'], ['🍯', 'honey'], ['🥛', 'milk dairy'], ['💧', 'water hydration'], ['🍷', 'wine alcohol'], ['🍫', 'chocolate cocoa']
-                ]},
-                { cat: 'Lifestyle & Nature', items: [
-                    ['🌿', 'herb leaf botanical integrative'], ['🌱', 'seedling plant growth'], ['☀️', 'sun vitamin d uv light'],
-                    ['🌙', 'moon sleep circadian'], ['😴', 'sleep rest fatigue'], ['🏃', 'run exercise fitness'],
-                    ['🚶', 'walk steps movement'], ['🚴', 'bike cycling exercise'], ['🏋️', 'weights strength muscle'],
-                    ['🧘', 'yoga meditation stress'], ['🔥', 'fire metabolism inflammation'], ['❄️', 'cold ice cryotherapy'],
-                    ['🌡️', 'thermometer fever heat'], ['⏳', 'hourglass longevity aging time'], ['🧓', 'older adult aging senior'], ['👶', 'baby pediatric']
-                ]}
-            ];
-
             let currentCommentaryBoxIcon = (function() {
                 const saved = localStorage.getItem('fact_commentary_icon');
                 return saved !== null ? saved : '✍️';
@@ -9951,33 +9921,6 @@ ${scopedHtml}
                 if (pop) pop.classList.add('hidden');
             }
 
-            function renderCommentaryIconGrid(query = '') {
-                const grid = document.getElementById('commentaryIconGrid');
-                if (!grid) return;
-                const q = String(query || '').trim().toLowerCase();
-                let html = '';
-                for (const group of COMMENTARY_EMOJI_CATALOG) {
-                    const matched = q
-                        ? group.items.filter(([em, kw]) => kw.includes(q) || em.includes(q))
-                        : group.items;
-                    if (!matched.length) continue;
-                    html += `
-                        <div>
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">${escapeHtml(group.cat)}</div>
-                            <div class="grid grid-cols-8 gap-1">
-                                ${matched.map(([em, kw]) => `
-                                    <button type="button" onclick="selectCommentaryBoxIcon('${em}')" title="${escapeHtml(kw)}" class="w-7 h-7 flex items-center justify-center rounded hover:bg-sky-100 dark:hover:bg-sky-900/50 text-base transition cursor-pointer ${currentCommentaryBoxIcon === em ? 'bg-sky-100 dark:bg-sky-900 ring-1 ring-sky-500' : ''}">${em}</button>
-                                `).join('')}
-                            </div>
-                        </div>
-                    `;
-                }
-                if (!html) {
-                    html = `<div class="text-center py-4 text-slate-400 text-[11px]">No matching icons.</div>`;
-                }
-                grid.innerHTML = html;
-            }
-
             function toggleCommentaryIconPicker(e) {
                 if (e) e.stopPropagation();
                 const pop = document.getElementById('commentaryIconPickerPopover');
@@ -9985,9 +9928,12 @@ ${scopedHtml}
                 const opening = pop.classList.contains('hidden');
                 pop.classList.toggle('hidden');
                 if (opening) {
-                    const searchEl = document.getElementById('commentaryIconSearch');
-                    if (searchEl) { searchEl.value = ''; searchEl.focus(); }
-                    renderCommentaryIconGrid('');
+                    const picker = document.getElementById('commentaryEmojiPicker');
+                    if (picker) {
+                        const isDark = document.documentElement.classList.contains('dark');
+                        picker.classList.toggle('dark', isDark);
+                        picker.classList.toggle('light', !isDark);
+                    }
                 }
             }
 
@@ -10001,6 +9947,14 @@ ${scopedHtml}
             (function initCommentaryBoxIcon() {
                 const prev = document.getElementById('commentaryIconPreview');
                 if (prev) prev.innerText = currentCommentaryBoxIcon || '∅';
+                const picker = document.getElementById('commentaryEmojiPicker');
+                if (picker) {
+                    picker.addEventListener('emoji-click', function(e) {
+                        if (e && e.detail && e.detail.unicode) {
+                            selectCommentaryBoxIcon(e.detail.unicode);
+                        }
+                    });
+                }
             })();
 
             let commentarySaveTimer = null;
