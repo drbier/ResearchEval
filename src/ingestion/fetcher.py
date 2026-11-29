@@ -830,6 +830,34 @@ class PaperFetcher:
         try:
             r = requests.get(webpage_url, headers=self.headers, timeout=12)
             if r.status_code != 200:
+                # If a publisher blocks direct server access (403/401/406), check OpenAlex public metadata index by landing URL
+                if r.status_code in (401, 403, 406, 429):
+                    try:
+                        oa_r = requests.get(
+                            "https://api.openalex.org/works",
+                            params={"filter": f"primary_location.landing_page_url:{webpage_url}", "mailto": "drbiernd@gmail.com"},
+                            timeout=8
+                        )
+                        if oa_r.status_code == 200:
+                            oa_results = oa_r.json().get("results", [])
+                            if oa_results:
+                                work = oa_results[0]
+                                ids = work.get("ids") or {}
+                                pmid_url = ids.get("pmid") or ""
+                                doi_url = work.get("doi") or ids.get("doi") or ""
+                                m_pmid = re.search(r'(\d+)$', pmid_url)
+                                if m_pmid:
+                                    return self._fetch_pubmed_id(m_pmid.group(1), webpage_url)
+                                m_doi = re.search(r'(10\.\d{4,9}/[^\s]+)', doi_url)
+                                if m_doi:
+                                    return self._fetch_via_doi_or_unpaywall(m_doi.group(1), webpage_url)
+                    except Exception:
+                        pass
+                    host = urllib.parse.urlparse(webpage_url).netloc or "this publisher"
+                    return {
+                        "status": "error",
+                        "message": f"Publisher ({host}) blocks automated webpage access (HTTP {r.status_code}). Please paste the paper's PubMed URL, PMID, PMCID, or DOI instead, or upload the PDF directly."
+                    }
                 return {"status": "error", "message": f"Webpage returned status {r.status_code}."}
                 
             soup = BeautifulSoup(r.text, 'html.parser')
