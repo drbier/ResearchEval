@@ -3344,11 +3344,15 @@ def index_page():
                                             </button>
                                         </div>
 
-                                        <!-- Dynamic Contextual Inclusion Toggle (Analysis vs Commentary) -->
-                                        <div class="p-2.5 bg-slate-50 dark:bg-slate-950/60 rounded-b-xl border-t border-slate-100 dark:border-slate-800">
+                                        <!-- Dynamic Contextual Inclusion Toggles (Analysis vs Commentary + Title) -->
+                                        <div class="p-2.5 bg-slate-50 dark:bg-slate-950/60 rounded-b-xl border-t border-slate-100 dark:border-slate-800 space-y-2">
                                             <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
                                                 <input type="checkbox" id="exportIncludeCommentary" class="rounded text-sky-600 focus:ring-sky-500 cursor-pointer"/>
                                                 <span id="exportToggleLabel" class="font-medium">Include Clinician Commentary</span>
+                                            </label>
+                                            <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none" title="Uncheck when pasting into WordPress if you already put the study title in the WP post title field">
+                                                <input type="checkbox" id="exportIncludeTitle" checked onchange="try{localStorage.setItem('fact_export_include_title', this.checked ? '1' : '0');}catch(e){}" class="rounded text-sky-600 focus:ring-sky-500 cursor-pointer"/>
+                                                <span class="font-medium">Include Article Title</span>
                                             </label>
                                         </div>
                                     </div>
@@ -7398,7 +7402,7 @@ ${escapeHtml(thought)}
                     return s;
                 }
 
-                function markdownToSemanticHtml(md) {
+                function markdownToSemanticHtml(md, stripTopTitle = false) {
                     if (!md) return '';
                     let cleaned = md.replace(/\s*\{R_[A-Z0-9_]+\}/g, '').replace(/\s*\[R_[A-Z0-9_]+\]/g, '');
                     cleaned = cleaned.replace(/(\[[^\]]*?\b)Paragraphs?\b/gi, '$1Para');
@@ -7412,6 +7416,7 @@ ${escapeHtml(thought)}
                     const lines = cleaned.split('\n');
                     let htmlOut = [];
                     let inList = false;
+                    let skippedTitle = false;
 
                     for (let i = 0; i < lines.length; i++) {
                         let line = lines[i].trim();
@@ -7421,6 +7426,10 @@ ${escapeHtml(thought)}
                         }
                         if (line.startsWith('# ')) {
                             if (inList) { htmlOut.push('</ul>'); inList = false; }
+                            if (stripTopTitle && !skippedTitle) {
+                                skippedTitle = true;
+                                continue;
+                            }
                             const title = line.replace(/^#\s+/, '').replace(/\*\*/g, '');
                             htmlOut.push(`<h2 style="font-size:24px; font-weight:800; color:#0f172a; margin-top:0; margin-bottom:16px; line-height:1.3; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${escapeHtml(title)}</h2>`);
                             continue;
@@ -7495,6 +7504,7 @@ ${escapeHtml(thought)}
                 }
 
                 let bodyHtml = '';
+                const includeTitle = document.getElementById('exportIncludeTitle') ? document.getElementById('exportIncludeTitle').checked : true;
 
                 if (inCommentaryTab) {
                     // Commentary Tab: Primary is Commentary, optional is Clinical Analysis
@@ -7505,13 +7515,13 @@ ${escapeHtml(thought)}
                     if (toggleChecked) {
                         const rawAnalysis = getRawAppraisalMarkdown();
                         if (rawAnalysis) {
-                            bodyHtml += '\n' + markdownToSemanticHtml(rawAnalysis);
+                            bodyHtml += '\n' + markdownToSemanticHtml(rawAnalysis, !includeTitle);
                         }
                     }
                 } else {
                     // Standard Appraisal Tab: Primary is Clinical Analysis, optional is Commentary
                     const rawAnalysis = getRawAppraisalMarkdown();
-                    const analysisHtml = markdownToSemanticHtml(rawAnalysis);
+                    const analysisHtml = markdownToSemanticHtml(rawAnalysis, !includeTitle);
 
                     let commentaryBox = '';
                     if (toggleChecked) {
@@ -9955,6 +9965,11 @@ ${scopedHtml}
             (function initCommentaryBoxIcon() {
                 const prev = document.getElementById('commentaryIconPreview');
                 if (prev) prev.innerText = currentCommentaryBoxIcon || '∅';
+                const savedIncludeTitle = localStorage.getItem('fact_export_include_title');
+                const titleChk = document.getElementById('exportIncludeTitle');
+                if (titleChk && savedIncludeTitle !== null) {
+                    titleChk.checked = (savedIncludeTitle !== '0');
+                }
                 const picker = document.getElementById('commentaryEmojiPicker');
                 if (picker) {
                     picker.addEventListener('emoji-click', function(e) {
