@@ -3455,30 +3455,20 @@ def index_page():
                                             <span class="text-[11px] text-slate-400 dark:text-slate-500 font-sans hidden sm:inline">Ready to copy for colleagues or newsletters</span>
                                         </div>
                                         <div class="flex items-center gap-2">
-                                            <label for="commentaryBoxIconInput" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Icon:</label>
-                                            <input
-                                                id="commentaryBoxIconInput"
-                                                type="text"
-                                                value="✍️"
-                                                maxlength="8"
-                                                oninput="setCommentaryBoxIcon(this.value)"
-                                                placeholder="None"
-                                                title="Type or paste any emoji (press Win + . on Windows or Ctrl + Cmd + Space on Mac). Leave empty for no icon."
-                                                class="w-11 text-center text-sm bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded px-1 py-0.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500 shadow-2xs"
-                                            />
-                                            <select id="commentaryBoxIconPreset" onchange="if (this.value !== '__custom__') { setCommentaryBoxIcon(this.value); this.value='__custom__'; }" class="text-[11px] bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded px-1 py-1 text-slate-500 dark:text-slate-400 cursor-pointer shadow-2xs" title="Quick presets (or click the icon box and press Win + . for any emoji)">
-                                                <option value="__custom__">Presets ▾</option>
-                                                <option value="✍️">✍️ Pen</option>
-                                                <option value="🔬">🔬 Microscope</option>
-                                                <option value="🩺">🩺 Stethoscope</option>
-                                                <option value="☕">☕ Coffee</option>
-                                                <option value="🧠">🧠 Brain</option>
-                                                <option value="❤️">❤️ Heart</option>
-                                                <option value="🌿">🌿 Botanical</option>
-                                                <option value="⚖️">⚖️ Evidence</option>
-                                                <option value="💡">💡 Insight</option>
-                                                <option value="">✕ No Icon</option>
-                                            </select>
+                                            <div class="relative inline-block" id="commentaryIconPickerWrapper">
+                                                <button type="button" id="commentaryIconPickerBtn" onclick="toggleCommentaryIconPicker(event)" class="flex items-center gap-1 text-xs bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs transition" title="Choose icon for exported Commentary header">
+                                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Icon:</span>
+                                                    <span id="commentaryIconPreview" class="text-sm leading-none">✍️</span>
+                                                    <span class="text-[10px] text-slate-400">▾</span>
+                                                </button>
+                                                <div id="commentaryIconPickerPopover" class="hidden absolute right-0 mt-1.5 w-72 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl z-50 p-2.5 space-y-2 text-xs">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <input id="commentaryIconSearch" type="text" oninput="renderCommentaryIconGrid(this.value)" placeholder="Search emoji (e.g. coffee, heart, sun)..." class="flex-1 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500" />
+                                                        <button type="button" onclick="selectCommentaryBoxIcon('')" class="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-700 text-slate-600 dark:text-slate-300 text-[11px] font-medium cursor-pointer shrink-0" title="Remove icon">None</button>
+                                                    </div>
+                                                    <div id="commentaryIconGrid" class="max-h-52 overflow-y-auto space-y-2 pr-0.5"></div>
+                                                </div>
+                                            </div>
                                             <button onclick="copyCommentaryToClipboard()" id="copyCommentaryBtn" class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer">
                                                 <span>📋</span> <span id="copyCommentaryBtnText">Copy Post</span>
                                             </button>
@@ -9846,24 +9836,105 @@ ${scopedHtml}
             }
 
             // Commentary & Adversarial QC Execution Functions
-            function getCommentaryBoxIcon() {
-                const inp = document.getElementById('commentaryBoxIconInput');
-                if (inp) return inp.value.trim();
+            const COMMENTARY_EMOJI_CATALOG = [
+                { cat: 'Editorial & Science', items: [
+                    ['✍️', 'pen write commentary editorial'], ['🔬', 'microscope science lab research'], ['🩺', 'stethoscope doctor medical clinical'],
+                    ['⚖️', 'scale balance evidence justice'], ['📊', 'chart data stats graph'], ['📈', 'trend increase chart'],
+                    ['📉', 'decrease drop chart'], ['💡', 'lightbulb idea insight'], ['📌', 'pin takeaway highlight'],
+                    ['🔍', 'search inspect magnify'], ['🛡️', 'shield protect audit safety'], ['⚠️', 'warning caution alert'],
+                    ['✅', 'check verified pass'], ['🎯', 'target focus goal'], ['📚', 'books literature library'], ['🧪', 'test tube lab chemistry']
+                ]},
+                { cat: 'Body & Medicine', items: [
+                    ['🧠', 'brain neuro dementia memory cognitive'], ['❤️', 'heart cardiology cvd blood'], ['🫀', 'anatomical heart cardio'],
+                    ['🫁', 'lungs respiratory pulmonary'], ['🦴', 'bone osteoporosis skeleton'], ['🩸', 'blood glucose iron ferritin'],
+                    ['🧬', 'dna genetics oncology cancer'], ['🦠', 'microbe microbiome gut immune'], ['💊', 'pill medication drug pharma'],
+                    ['💉', 'syringe vaccine injection'], ['🩹', 'bandage wound healing'], ['👁️', 'eye vision ophthalmology'],
+                    ['🦷', 'tooth dental oral'], ['🩺', 'clinical exam'], ['🏥', 'hospital clinic care'], ['⚕️', 'medical caduceus staff']
+                ]},
+                { cat: 'Food, Drink & Nutrition', items: [
+                    ['☕', 'coffee mug hot steaming caffeine'], ['🍵', 'tea green matcha cup'], ['🫖', 'teapot tea brew'],
+                    ['🥗', 'salad nutrition diet greens'], ['🥦', 'broccoli vegetable cruciferous'], ['🫐', 'blueberry berries antioxidant'],
+                    ['🍓', 'strawberry fruit'], ['🥑', 'avocado healthy fat'], ['🍎', 'apple fruit'], ['🍋', 'lemon vitamin c citrus'],
+                    ['🧄', 'garlic herb'], ['🌶️', 'pepper chili spice'], ['🐟', 'fish omega 3 seafood'], ['🥚', 'egg protein'],
+                    ['🥜', 'nuts seeds'], ['🍯', 'honey'], ['🥛', 'milk dairy'], ['💧', 'water hydration'], ['🍷', 'wine alcohol'], ['🍫', 'chocolate cocoa']
+                ]},
+                { cat: 'Lifestyle & Nature', items: [
+                    ['🌿', 'herb leaf botanical integrative'], ['🌱', 'seedling plant growth'], ['☀️', 'sun vitamin d uv light'],
+                    ['🌙', 'moon sleep circadian'], ['😴', 'sleep rest fatigue'], ['🏃', 'run exercise fitness'],
+                    ['🚶', 'walk steps movement'], ['🚴', 'bike cycling exercise'], ['🏋️', 'weights strength muscle'],
+                    ['🧘', 'yoga meditation stress'], ['🔥', 'fire metabolism inflammation'], ['❄️', 'cold ice cryotherapy'],
+                    ['🌡️', 'thermometer fever heat'], ['⏳', 'hourglass longevity aging time'], ['🧓', 'older adult aging senior'], ['👶', 'baby pediatric']
+                ]}
+            ];
+
+            let currentCommentaryBoxIcon = (function() {
                 const saved = localStorage.getItem('fact_commentary_icon');
                 return saved !== null ? saved : '✍️';
+            })();
+
+            function getCommentaryBoxIcon() {
+                return currentCommentaryBoxIcon;
             }
 
-            function setCommentaryBoxIcon(icon) {
-                const clean = String(icon || '').trim();
-                try { localStorage.setItem('fact_commentary_icon', clean); } catch (e) {}
-                const inp = document.getElementById('commentaryBoxIconInput');
-                if (inp && inp.value !== clean) inp.value = clean;
+            function selectCommentaryBoxIcon(icon) {
+                currentCommentaryBoxIcon = String(icon || '').trim();
+                try { localStorage.setItem('fact_commentary_icon', currentCommentaryBoxIcon); } catch (e) {}
+                const prev = document.getElementById('commentaryIconPreview');
+                if (prev) prev.innerText = currentCommentaryBoxIcon || '∅';
+                const pop = document.getElementById('commentaryIconPickerPopover');
+                if (pop) pop.classList.add('hidden');
             }
+
+            function renderCommentaryIconGrid(query = '') {
+                const grid = document.getElementById('commentaryIconGrid');
+                if (!grid) return;
+                const q = String(query || '').trim().toLowerCase();
+                let html = '';
+                for (const group of COMMENTARY_EMOJI_CATALOG) {
+                    const matched = q
+                        ? group.items.filter(([em, kw]) => kw.includes(q) || em.includes(q))
+                        : group.items;
+                    if (!matched.length) continue;
+                    html += `
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">${escapeHtml(group.cat)}</div>
+                            <div class="grid grid-cols-8 gap-1">
+                                ${matched.map(([em, kw]) => `
+                                    <button type="button" onclick="selectCommentaryBoxIcon('${em}')" title="${escapeHtml(kw)}" class="w-7 h-7 flex items-center justify-center rounded hover:bg-sky-100 dark:hover:bg-sky-900/50 text-base transition cursor-pointer ${currentCommentaryBoxIcon === em ? 'bg-sky-100 dark:bg-sky-900 ring-1 ring-sky-500' : ''}">${em}</button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+                if (!html) {
+                    html = `<div class="text-center py-4 text-slate-400 text-[11px]">No matching icons.</div>`;
+                }
+                grid.innerHTML = html;
+            }
+
+            function toggleCommentaryIconPicker(e) {
+                if (e) e.stopPropagation();
+                const pop = document.getElementById('commentaryIconPickerPopover');
+                if (!pop) return;
+                const opening = pop.classList.contains('hidden');
+                pop.classList.toggle('hidden');
+                if (opening) {
+                    const searchEl = document.getElementById('commentaryIconSearch');
+                    if (searchEl) { searchEl.value = ''; searchEl.focus(); }
+                    renderCommentaryIconGrid('');
+                }
+            }
+
+            document.addEventListener('click', function(e) {
+                const wrap = document.getElementById('commentaryIconPickerWrapper');
+                if (wrap && !wrap.contains(e.target)) {
+                    document.getElementById('commentaryIconPickerPopover')?.classList.add('hidden');
+                }
+            });
 
             (function initCommentaryBoxIcon() {
-                const saved = localStorage.getItem('fact_commentary_icon');
-                const inp = document.getElementById('commentaryBoxIconInput');
-                if (inp && saved !== null) inp.value = saved;
+                const prev = document.getElementById('commentaryIconPreview');
+                if (prev) prev.innerText = currentCommentaryBoxIcon || '∅';
             })();
 
             function updateCommentaryCharCount() {
