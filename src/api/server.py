@@ -5706,6 +5706,16 @@ ${scopedHtml}
                 summarizerPendingUpdate = '';
                 const undoBtn = document.getElementById('summarizerUndoUpdateBtn');
                 if (undoBtn) undoBtn.classList.remove('hidden');
+                const feed = document.getElementById('summarizerDiscussFeed');
+                if (feed) {
+                    feed.classList.remove('hidden');
+                    feed.innerHTML = `
+                        <div class="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs flex items-center gap-2">
+                            <span class="text-base font-bold text-emerald-600">✓</span>
+                            <span><strong>Update applied to Synthesized Briefing.</strong> Export / Copy now uses the revised text. You can run a new verification check below or click <strong>Undo Update</strong> to revert.</span>
+                        </div>
+                    `;
+                }
                 const statusEl = document.getElementById('summarizerDiscussStatus');
                 if (statusEl) statusEl.innerText = '✓ Briefing updated! Export / Copy now uses the revised text.';
                 if (renderedDiv) renderedDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -5844,10 +5854,26 @@ ${scopedHtml}
                     }
                 }
                 appraisalPendingUpdate = { target: target, markdown: '' };
+                // Reset stale Adversarial QC Audit results so the user can run a fresh audit on the updated text
+                resetCommentaryAndQCPanels(false);
                 const undoBtn = document.getElementById('appraisalUndoUpdateBtn');
                 if (undoBtn) undoBtn.classList.remove('hidden');
+                const targetLabel = (target === 'commentary') ? 'Commentary' : 'Clinical Analysis';
+                const feed = document.getElementById('appraisalDiscussFeed');
+                if (feed) {
+                    feed.classList.remove('hidden');
+                    feed.innerHTML = `
+                        <div class="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs flex items-center gap-2">
+                            <span class="text-base font-bold text-emerald-600">✓</span>
+                            <span><strong>Updates applied to ${targetLabel}.</strong> Prior Adversarial QC Audit results have been cleared—you can now run a fresh audit on the updated text, or click <strong>Undo Update</strong> to revert.</span>
+                        </div>
+                    `;
+                }
                 const statusEl = document.getElementById('appraisalDiscussStatus');
-                if (statusEl) statusEl.innerText = `✓ ${target === 'commentary' ? 'Commentary' : 'Clinical Analysis'} updated! Export / Copy now uses the revised text.`;
+                if (statusEl) statusEl.innerText = `✓ ${targetLabel} updated! Prior QC cleared; ready for fresh audit.`;
+                if (typeof switchLeftTab === 'function') {
+                    switchLeftTab(target === 'commentary' ? 'commentary' : 'appraisal');
+                }
             }
 
             function undoAppraisalUpdate() {
@@ -10190,7 +10216,8 @@ ${scopedHtml}
                         });
                     }
                     document.getElementById('appraisalUndoUpdateBtn')?.classList.remove('hidden');
-                    alert("Applied fix to your Clinical Analysis!");
+                    resetCommentaryAndQCPanels(false);
+                    alert("Applied fix to your Clinical Analysis! Prior QC results cleared so you can run a fresh audit.");
                     return;
                 }
 
@@ -10202,7 +10229,8 @@ ${scopedHtml}
                     ta.value = updated;
                     updateCommentaryCharCount();
                     document.getElementById('appraisalUndoUpdateBtn')?.classList.remove('hidden');
-                    alert("Applied fix to your Commentary draft!");
+                    resetCommentaryAndQCPanels(false);
+                    alert("Applied fix to your Commentary draft! Prior QC results cleared so you can run a fresh audit.");
                 } else {
                     incorporateAllQCFixes('commentary');
                 }
