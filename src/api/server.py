@@ -2381,10 +2381,10 @@ def index_page():
                     </p>
                     <div id="publisherLinkBox" class="hidden p-3 bg-sky-50 rounded-md border border-sky-200 text-xs text-sky-950 space-y-1.5">
                         <div class="font-semibold flex items-center gap-1.5 text-sky-900">
-                            <span>📄</span> <span>Direct Manuscript Download Available:</span>
+                            <span>📄</span> <span>Full Text Readable on PubMed Central:</span>
                         </div>
                         <p class="text-[11px] text-sky-800">
-                            The publisher restricts automated API downloading, but you can download the full-text PDF directly in your browser:
+                            Open the article below and download the PDF—or if PMC has no PDF button, use your browser's <strong>Print → Save as PDF</strong> (Ctrl+P / ⌘+P), then upload it here:
                         </p>
                         <a id="publisherDirectLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900 underline font-mono break-all pt-0.5">
                             Open Paper on PubMed Central ↗
@@ -6989,14 +6989,14 @@ ${escapeHtml(thought)}
 
                         if (data.publisher_blocked) {
                             if (modalTitle) modalTitle.innerText = 'Publisher Download Restriction';
-                            if (modalDesc) modalDesc.innerText = 'The publisher restricts automated API downloading of this article. However, the complete full-text PDF is available to download directly in your browser:';
+                            if (modalDesc) modalDesc.innerText = 'The publisher restricts automated API downloading of this article. However, the full text is readable in your browser on PubMed Central (download the PDF, or use Print → Save as PDF if no PDF button is shown):';
                             if (pubBox) pubBox.classList.remove('hidden');
                             if (pubLink) {
                                 pubLink.href = data.direct_url || (data.pmcid ? `https://pmc.ncbi.nlm.nih.gov/articles/${data.pmcid}/` : '#');
                                 pubLink.innerText = `Open Article on PubMed Central (${data.pmcid || 'PMC'}) ↗`;
                             }
                             if (uploadBtn) uploadBtn.classList.remove('hidden');
-                            if (modalPrompt) modalPrompt.innerText = 'Would you like to manually download & upload the PDF, or should F.A.C.T. analyze the official abstract only?';
+                            if (modalPrompt) modalPrompt.innerText = 'Would you like to save & upload the PDF manually, or should F.A.C.T. analyze the official abstract only?';
                         } else {
                             if (modalTitle) modalTitle.innerText = 'Full Text Unavailable (Abstract Only)';
                             if (modalDesc) modalDesc.innerText = 'The requested URL or identifier does not have a free full-text manuscript available (likely behind a journal paywall). We retrieved the official published abstract.';
