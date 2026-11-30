@@ -655,6 +655,8 @@ class AppraisalDiscussRequest(BaseModel):
     current_markdown: str
     critique: str
     target: Optional[str] = "analysis"  # "analysis" | "commentary"
+    analysis_markdown: Optional[str] = ""
+    commentary_text: Optional[str] = ""
     history: Optional[List[Dict[str, str]]] = None
     model_override: Optional[str] = None
     user_uid: Optional[str] = "anonymous"
@@ -679,6 +681,8 @@ async def api_appraisal_discuss(req: AppraisalDiscussRequest):
             current_markdown=req.current_markdown,
             critique=req.critique,
             target=req.target or "analysis",
+            analysis_markdown=req.analysis_markdown or "",
+            commentary_text=req.commentary_text or "",
             conversation_history=req.history,
             model_override=req.model_override
         )
@@ -5914,6 +5918,8 @@ ${scopedHtml}
                             current_markdown: currentMd,
                             critique: critique,
                             target: target,
+                            analysis_markdown: getRawAppraisalMarkdown() || '',
+                            commentary_text: getClinicianCommentaryText() || '',
                             history: appraisalDiscussHistory,
                             user_uid: currentUser ? currentUser.uid : 'anonymous',
                             user_email: currentUser ? currentUser.email : 'unauthenticated'

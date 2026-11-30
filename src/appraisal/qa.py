@@ -242,6 +242,8 @@ class PaperQAEngine:
         current_markdown: str,
         critique: str,
         target: str = "analysis",
+        analysis_markdown: str = "",
+        commentary_text: str = "",
         conversation_history: Optional[List[Dict[str, str]]] = None,
         model_override: Optional[str] = None
     ) -> Dict[str, Any]:
@@ -278,7 +280,7 @@ class PaperQAEngine:
         system_instruction = (
             f"You are a deterministic, evidence-bound clinical methodologist adjudicating feedback or an external audit on a {target_label}.\n"
             "STRICT RULES:\n"
-            "1. Verify EVERY point in the feedback/audit directly against the provided MANUSCRIPT CLINICAL CONTENT & TABLES.\n"
+            "1. Verify EVERY point in the feedback/audit directly against the provided MANUSCRIPT CLINICAL CONTENT & TABLES, inspecting BOTH the Clinical Analysis Appraisal and Clinician Editorial Commentary (when provided) so critiques referencing either document are never falsely marked missing or unverifiable.\n"
             "2. Do NOT blindly agree with the user or external audit! If the current text is accurate and the critique is mistaken or unsupported by the manuscript, mark that point 'REFUTED' and cite the exact coordinate anchor(s) proving it.\n"
             "3. If a critique identifies a real factual error, missing statistic, univariate-vs-multivariable discrepancy, or overstatement confirmed by the manuscript, mark it 'CONFIRMED' or 'PARTIAL', cite the exact coordinate anchor(s), and fix it in 'updated_markdown'.\n"
             "4. EXACT ANCHOR CITATIONS: Every factual claim or correction in 'evidence' and 'updated_markdown' MUST use exact individual coordinate anchors from the manuscript (e.g., [Results, Table 2] [Results, Para 6]). Never invent anchors and never combine multiple numbers into one bracket.\n"
@@ -300,9 +302,22 @@ class PaperQAEngine:
             "}"
         )
 
+        effective_analysis = (analysis_markdown or "").strip() or (current_markdown.strip() if target != "commentary" else "")
+        effective_commentary = (commentary_text or "").strip() or (current_markdown.strip() if target == "commentary" else "")
+
+        context_sections = []
+        if effective_analysis:
+            context_sections.append(f"### CLINICAL ANALYSIS APPRAISAL:\n{effective_analysis}")
+        if effective_commentary:
+            context_sections.append(f"### CLINICIAN EDITORIAL COMMENTARY:\n{effective_commentary}")
+        if not context_sections:
+            context_sections.append(f"### CURRENT {target_label.upper()}:\n{current_markdown}")
+        combined_draft_context = "\n\n".join(context_sections)
+
         user_prompt = (
             f"### MANUSCRIPT CLINICAL CONTENT WITH COORDINATE ANCHORS:\n{manuscript_text}\n\n"
-            f"### CURRENT {target_label.upper()}:\n{current_markdown}"
+            f"{combined_draft_context}\n\n"
+            f"### ACTIVE EDIT TARGET FOR 'updated_markdown': {target_label.upper()}"
             f"{history_blob}\n\n"
             f"### CLINICIAN FEEDBACK / EXTERNAL AUDIT TO ADJUDICATE:\n{clean_critique}"
         )
