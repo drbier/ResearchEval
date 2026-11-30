@@ -14,8 +14,8 @@
   {
     "term": "Absolute Risk Reduction (ARR) & Number Needed to Treat (NNT)",
     "definition": "ARR is the arithmetic difference in event rates between control and experimental groups. NNT represents the estimated number of patients who need to receive the experimental treatment rather than control to prevent one additional adverse outcome.",
-    "formula": "ARR = CER - EER; NNT = 1 / ARR (rounded up to the nearest whole integer)",
-    "critical_caveat": "Relative Risk Reductions (e.g. '50% reduction in mortality') often exaggerate clinical utility in rare diseases. An ARR from 2% down to 1% is a 50% relative reduction but has an NNT of 100. Always demand absolute risk metrics and finite timeframes."
+    "formula": "ARR = CER - EER; NNT = 1 / ARR (rounded up to nearest whole integer; ONLY valid if p < 0.05). If p >= 0.05, NNT is Not Applicable (spans to infinity).",
+    "critical_caveat": "CRITICAL RULE ON NULL RESULTS: NNT is mathematically and clinically undefined when the between-group difference is not statistically significant (p >= 0.05 or 95% CI crosses zero). In non-significant trials, ARR is consistent with zero (or harm), so NNT spans to infinity—NEVER report a finite NNT (e.g. 'NNT = 33') on a null endpoint. Additionally, relative risk reductions (e.g. '50% reduction') often exaggerate clinical utility in rare diseases; always demand absolute risk metrics and finite timeframes."
   },
   {
     "term": "Heterogeneity (Higgins I^2 & Cochran Q)",
