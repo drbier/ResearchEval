@@ -164,7 +164,11 @@ class CommentaryAndQCEngine:
             f"4. ANALYTICAL CONCEPTS (apply only where genuinely relevant—do NOT force catchphrases): {preferred_terms if preferred_terms else 'absolute risk reduction, clinical relevance, confounding, effect size'}\n"
             f"5. PROHIBITED PHRASING: {prohibited_terms if prohibited_terms else 'Never say \"more research is needed\". Avoid generic conversational AI filler.'}\n"
             "6. CITATION INTEGRITY: When citing findings, you may include verified coordinate anchors like [Results, Table 2] or [Methods, Para 3]. Do NOT invent coordinate anchors.\n"
-            "7. FORMAT: Output 2 to 4 clear, measured paragraphs in Markdown suitable for an email, newsletter, or medical discussion board. Format any section subheadings as bold Markdown (`### Subheading` or `**Subheading:**`)."
+            "7. FORMAT: Output 2 to 4 clear, measured paragraphs in Markdown suitable for an email, newsletter, or medical discussion board. Format any section subheadings as bold Markdown (`### Subheading` or `**Subheading:**`).\n"
+            "8. STATISTICAL SIGNIFICANCE & ANTI-SPIN DIRECTIVE:\n"
+            "   - When discussing findings, ALWAYS state non-significance clearly and upfront before mentioning numbers (e.g., 'There was no statistically significant reduction in cardiovascular events: 6.9% vs 9.9% (p = 0.08)...').\n"
+            "   - NEVER lead with a positive-sounding percentage or 'an absolute risk reduction of 3.0%' and tuck 'did not reach significance' at the tail end like an afterthought.\n"
+            "   - NEVER report an active or finite Number Needed to Treat (NNT) on a non-significant result (p >= 0.05)—state that NNT is not applicable because the difference did not reach statistical significance."
         )
 
         clean_custom_prompt = str(custom_prompt or "").strip()[:1000]
