@@ -2015,14 +2015,14 @@ def index_page():
                 box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
             }
             .stat-badge-not-sig {
-                background-color: #f1f5f9;
-                color: #475569;
-                border: 1px solid #cbd5e1;
+                background-color: #fffbeb;
+                color: #b45309;
+                border: 1px solid #fde68a;
             }
             html.dark .stat-badge-not-sig {
-                background-color: #1e293b;
-                color: #cbd5e1;
-                border-color: #334155;
+                background-color: #451a03;
+                color: #fde68a;
+                border-color: #b45309;
             }
             .stat-badge-sig {
                 background-color: #ecfdf5;
@@ -2035,14 +2035,14 @@ def index_page():
                 border-color: #047857;
             }
             .stat-badge-untested {
-                background-color: #fffbeb;
-                color: #92400e;
-                border: 1px solid #fde68a;
+                background-color: #f8fafc;
+                color: #64748b;
+                border: 1px solid #cbd5e1;
             }
             html.dark .stat-badge-untested {
-                background-color: #78350f;
-                color: #fde68a;
-                border-color: #b45309;
+                background-color: #1e293b;
+                color: #94a3b8;
+                border-color: #334155;
             }
             .stat-badge-icon {
                 font-size: 0.75rem;
@@ -7449,7 +7449,7 @@ ${escapeHtml(thought)}
                     s = s.replace(/\[(?:NOT\s+STATISTICALLY\s+SIGNIFICANT|NOT\s+SIGNIFICANT|NON-SIGNIFICANT|NULL\s+RESULT)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
                         const detail = (detail1 || detail2 || '').trim();
                         const text = detail ? `Not Significant (${escapeHtml(detail)})` : 'Not Significant';
-                        return `<span class="stat-badge-export-not-sig" style="display:inline-block; background-color:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">⊘ ${text}</span>`;
+                        return `<span class="stat-badge-export-not-sig" style="display:inline-block; background-color:#fffbeb; color:#b45309; border:1px solid #fde68a; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">⊘ ${text}</span>`;
                     });
                     s = s.replace(/\[(?:STATISTICALLY\s+SIGNIFICANT|SIGNIFICANT\s+RESULT|STATISTICALLY\s+PROVEN)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
                         const detail = (detail1 || detail2 || '').trim();
@@ -7459,7 +7459,7 @@ ${escapeHtml(thought)}
                     s = s.replace(/\[(?:UNTESTED\s*\/\s*DESCRIPTIVE|DESCRIPTIVE\s*\/\s*UNTESTED|DESCRIPTIVE\s+ONLY|UNTESTED\s+OBSERVATION)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
                         const detail = (detail1 || detail2 || '').trim();
                         const text = detail ? `Descriptive (${escapeHtml(detail)})` : 'Descriptive';
-                        return `<span class="stat-badge-export-untested" style="display:inline-block; background-color:#fffbeb; color:#92400e; border:1px solid #fde68a; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">ℹ ${text}</span>`;
+                        return `<span class="stat-badge-export-untested" style="display:inline-block; background-color:#f8fafc; color:#64748b; border:1px solid #cbd5e1; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">ℹ ${text}</span>`;
                     });
                     // Replace pills placeholder
                     s = s.replace(/###FACT_PILL_START###(.*?)###FACT_PILL_END###/g, function(match, inner) {
