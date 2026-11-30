@@ -1998,6 +1998,56 @@ def index_page():
             html.dark #outputMarkdown a:hover, html.dark #summarizerRenderedContent a:hover, html.dark .doi-link:hover {
                 color: #93c5fd !important;
             }
+            /* Statistical Significance Visual Status Badges */
+            .stat-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.25rem;
+                padding: 0.125rem 0.45rem;
+                border-radius: 0.375rem;
+                font-size: 0.6875rem;
+                font-weight: 700;
+                line-height: 1.15;
+                letter-spacing: 0.025em;
+                text-transform: uppercase;
+                vertical-align: middle;
+                margin: 0 0.25rem;
+                box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+            }
+            .stat-badge-not-sig {
+                background-color: #f1f5f9;
+                color: #475569;
+                border: 1px solid #cbd5e1;
+            }
+            html.dark .stat-badge-not-sig {
+                background-color: #1e293b;
+                color: #cbd5e1;
+                border-color: #334155;
+            }
+            .stat-badge-sig {
+                background-color: #ecfdf5;
+                color: #065f46;
+                border: 1px solid #a7f3d0;
+            }
+            html.dark .stat-badge-sig {
+                background-color: #064e3b;
+                color: #a7f3d0;
+                border-color: #047857;
+            }
+            .stat-badge-untested {
+                background-color: #fffbeb;
+                color: #92400e;
+                border: 1px solid #fde68a;
+            }
+            html.dark .stat-badge-untested {
+                background-color: #78350f;
+                color: #fde68a;
+                border-color: #b45309;
+            }
+            .stat-badge-icon {
+                font-size: 0.75rem;
+                line-height: 1;
+            }
             html.dark .resizer {
                 background-color: #334155 !important;
             }
@@ -7395,6 +7445,22 @@ ${escapeHtml(thought)}
                     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#0f172a; font-weight:700;">$1</strong>');
                     // Replace italic *text*
                     s = s.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
+                    // Replace Statistical Significance Visual Badges for Export
+                    s = s.replace(/\[(?:NOT\s+STATISTICALLY\s+SIGNIFICANT|NOT\s+SIGNIFICANT|NON-SIGNIFICANT|NULL\s+RESULT)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                        const detail = (detail1 || detail2 || '').trim();
+                        const text = detail ? `Not Significant (${escapeHtml(detail)})` : 'Not Significant';
+                        return `<span class="stat-badge-export-not-sig" style="display:inline-block; background-color:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">⊘ ${text}</span>`;
+                    });
+                    s = s.replace(/\[(?:STATISTICALLY\s+SIGNIFICANT|SIGNIFICANT\s+RESULT|STATISTICALLY\s+PROVEN)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                        const detail = (detail1 || detail2 || '').trim();
+                        const text = detail ? `Significant (${escapeHtml(detail)})` : 'Statistically Significant';
+                        return `<span class="stat-badge-export-sig" style="display:inline-block; background-color:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">✓ ${text}</span>`;
+                    });
+                    s = s.replace(/\[(?:UNTESTED\s*\/\s*DESCRIPTIVE|DESCRIPTIVE\s*\/\s*UNTESTED|DESCRIPTIVE\s+ONLY|UNTESTED\s+OBSERVATION)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                        const detail = (detail1 || detail2 || '').trim();
+                        const text = detail ? `Descriptive (${escapeHtml(detail)})` : 'Descriptive';
+                        return `<span class="stat-badge-export-untested" style="display:inline-block; background-color:#fffbeb; color:#92400e; border:1px solid #fde68a; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">ℹ ${text}</span>`;
+                    });
                     // Replace pills placeholder
                     s = s.replace(/###FACT_PILL_START###(.*?)###FACT_PILL_END###/g, function(match, inner) {
                         return `<span class="fact-pill" style="${pillStyle}">${inner}</span>`;
@@ -7716,6 +7782,22 @@ ${scopedHtml}
                 }
 
                 let html = marked.parse(content);
+                // Render Visual Status Badges (Statistical Significance Pills)
+                html = html.replace(/\[(?:NOT\s+STATISTICALLY\s+SIGNIFICANT|NOT\s+SIGNIFICANT|NON-SIGNIFICANT|NULL\s+RESULT)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                    const detail = (detail1 || detail2 || '').trim();
+                    const text = detail ? `Not Significant (${escapeHtml(detail)})` : 'Not Significant';
+                    return `<span class="stat-badge stat-badge-not-sig"><span class="stat-badge-icon">⊘</span> ${text}</span>`;
+                });
+                html = html.replace(/\[(?:STATISTICALLY\s+SIGNIFICANT|SIGNIFICANT\s+RESULT|STATISTICALLY\s+PROVEN)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                    const detail = (detail1 || detail2 || '').trim();
+                    const text = detail ? `Significant (${escapeHtml(detail)})` : 'Statistically Significant';
+                    return `<span class="stat-badge stat-badge-sig"><span class="stat-badge-icon">✓</span> ${text}</span>`;
+                });
+                html = html.replace(/\[(?:UNTESTED\s*\/\s*DESCRIPTIVE|DESCRIPTIVE\s*\/\s*UNTESTED|DESCRIPTIVE\s+ONLY|UNTESTED\s+OBSERVATION)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                    const detail = (detail1 || detail2 || '').trim();
+                    const text = detail ? `Descriptive (${escapeHtml(detail)})` : 'Descriptive';
+                    return `<span class="stat-badge stat-badge-untested"><span class="stat-badge-icon">ℹ</span> ${text}</span>`;
+                });
                 // Match coordinate blocks, supporting single, multi-paragraph, and compound citations
                 // Expanded to include Doc_Header, Header, Abstract, Intro, Methods, Results, Disc, Concl, Para, Table, Fig, Box, p\d+
                 const bracketCoordRegex = /\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box|p\d+)\b[^\]]*?)\]/gi;

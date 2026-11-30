@@ -24,7 +24,7 @@ MODEL_HIERARCHY = [
 ]
 PRIMARY_MODEL = MODEL_HIERARCHY[0]
 PRO_REASONING_MODEL = "gemini-3.8-flash"
-PROMPT_VERSION = "v4.4-plain-english-endpoints"
+PROMPT_VERSION = "v4.5-significance-badges"
 
 class SynthesisEngine:
     def __init__(self, data_dir: str, api_key: Optional[str] = None):
@@ -182,6 +182,14 @@ class SynthesisEngine:
             "   (c) Explicitly flag any univariate-to-multivariable attenuation where a statistically significant unadjusted/crude effect disappears or reverses after covariate adjustment—treat this as a primary red flag for confounding/selection bias.\n"
             "   (d) Briefly note key methodological caveats (non-randomized exposure, missing harms/compliance, baseline imbalances) alongside what the study genuinely supports.\n"
             "3. In '## Results in Context': Extract EXACT quantitative figures (e.g., exact Odds Ratios, Hazard Ratios, 95% Confidence Intervals, p-values, NNT/ARR) for ALL major endpoints or biomarkers, explicitly contrasting unadjusted/univariate vs multivariable-adjusted estimates whenever both are reported. Do not speak in vague generalities.\n"
+            "   MANDATORY STATISTICAL SIGNIFICANCE VISUAL BADGING & NNT GUARDRAILS:\n"
+            "   (a) FRONT-LOAD SIGNIFICANCE STATUS: Every reported primary, secondary, composite, or subgroup endpoint bullet MUST begin with an explicit visual status tag immediately after the endpoint name:\n"
+            "       - '[NOT SIGNIFICANT]' (or '[NOT SIGNIFICANT (p = X)]'): if p >= 0.05, 95% CI crosses 1.0 / 0, or between-group difference was not statistically significant.\n"
+            "       - '[STATISTICALLY SIGNIFICANT]' (or '[STATISTICALLY SIGNIFICANT (p = X)]'): if p < 0.05 and 95% CI excludes null.\n"
+            "       - '[UNTESTED / DESCRIPTIVE]': if purely descriptive or observational without formal inferential hypothesis testing.\n"
+            "       Example: '* All Coronary Events [NOT SIGNIFICANT]: 31/490 (6.3%) vs 45/515 (8.7%), p = 0.13, author-reported 28% relative difference did not reach significance [Res, p7].'\n"
+            "   (b) NNT SUPPRESSION ON NULL RESULTS: If an endpoint is not statistically significant, state 'Number Needed to Treat (NNT): Not Applicable (result is not statistically significant; 95% CI includes infinity)'. NEVER report or calculate a finite NNT (e.g. 'NNT = 33') on non-significant differences.\n"
+            "   (c) ANTI-SPIN RELATIVE REDUCTION RULE: When p >= 0.05, NEVER state a relative difference as a proven reduction (e.g. do NOT say '44% relative reduction, p = 0.14'). State clearly that the between-group difference was not statistically significant before mentioning any nominal percentage.\n"
             "4. Provide brief, clear plain-language definitions of key statistical metrics used (e.g., Odds Ratio, Hazard Ratio, I^2).\n"
             "5. In '## Assertive Critical Appraisal': Actively critique the study's methods against the triggered bias frameworks. Every critical appraisal point MUST cite the relevant rule ID (e.g. {R_ROB2_D1_RANDOMIZATION}, {R_NI_DUAL_ANALYSIS}) and an exact manuscript coordinate anchor. STRICT RULE: You are FORBIDDEN from applying arbitrary external thresholds or cut-offs not specified in the injected rules (for example, do not invent percentage cut-offs for missing data, or require Grade 3-5 only for harms).\n"
             "6. Ground EVERY factual claim, statistic, and methodological observation with an exact inline source coordinate anchor from the body of the paper (e.g., [Abstract, Para 1], [Methods, Para 4], [Results, Table 2], [Results, Para 6], [Discussion, Para 12]). Never invent coordinates.\n"
