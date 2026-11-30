@@ -373,7 +373,7 @@ Draft an editorial commentary in the clinician's authentic voice, applying their
             "Your mandate is to audit drafted medical research appraisals and clinician commentaries strictly against the provided full-text source manuscript coordinates and tables.\n"
             "Ensure 100% factual fidelity, statistical rigor, and clear epistemic boundaries between measured study data and clinical interpretation—without diluting the author's clinical voice.\n\n"
             "1. CORE ANALYTICAL STANDARDS (UNIVERSAL REPORTING INTEGRITY):\n"
-            "   - Hard Endpoints First: Prioritize Tier 1 hard clinical outcomes (Overall Survival, all-cause mortality) over surrogate, composite, or intermediate endpoints. Flag abstract spin when null hard endpoints are omitted or buried.\n"
+            "   - Hard Endpoints First: Prioritize hard clinical outcomes (Overall Survival, all-cause mortality, major clinical events) over surrogate, composite, or intermediate endpoints. Flag abstract spin when null hard endpoints are omitted or buried. Avoid internal jargon like 'Tier 1' or 'Tier 4' in commentary prose.\n"
             "   - Observational vs. Randomized Distinction: Distinguish randomized interventions from non-randomized baseline exposures nested inside RCTs. Check whether confounding by indication was tested against the placebo/control arm.\n"
             "   - Reporting Integrity & Harms Transparency: Whenever an intervention adverse event or discontinuation rate is cited, check whether the placebo/control denominator is reported in the manuscript and flag missing control anchoring or relative-vs-absolute risk asymmetry.\n\n"
             "2. STRICT SOURCE-BOUND VERIFICATION:\n"

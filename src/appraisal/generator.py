@@ -24,7 +24,7 @@ MODEL_HIERARCHY = [
 ]
 PRIMARY_MODEL = MODEL_HIERARCHY[0]
 PRO_REASONING_MODEL = "gemini-3.8-flash"
-PROMPT_VERSION = "v4.3-rowwise-pdf-tables"
+PROMPT_VERSION = "v4.4-plain-english-endpoints"
 
 class SynthesisEngine:
     def __init__(self, data_dir: str, api_key: Optional[str] = None):
@@ -171,15 +171,16 @@ class SynthesisEngine:
             "Remain strictly objective and grounded in exact manuscript coordinates: never invent ungrounded cynicism when a trial is well-conducted, and never apply arbitrary external thresholds not present in the injected rules.\n\n"
             "MANDATORY EXECUTION DIRECTIVES:\n"
             "1. You MUST follow the exact markdown heading structure provided in the schema. Start with a level-1 heading containing ONLY the real title of the study (e.g., '# Impact of...'; NEVER write the literal words 'Article Title' and NEVER enclose the title in square brackets like '[Title]').\n"
-            "2. Follow immediately with '## Clinical Bottom Line': provide a direct, skeptical interpretive verdict ranked strictly by the 4-Tier Patient-Important Outcome Hierarchy (NOT the authors' Abstract order):\n"
-            "   - Tier 1: All-cause mortality / Overall Survival (OS)\n"
-            "   - Tier 2: Serious morbidity (distant metastasis, MACE, hospitalization, organ failure, major bleeding)\n"
-            "   - Tier 3: Validated patient-reported outcomes (PROs/QoL) and clinically significant local events (e.g., invasive recurrence)\n"
-            "   - Tier 4: Pure surrogates, biomarkers, imaging, and non-invasive intermediate events\n"
+            "2. Follow immediately with '## Clinical Bottom Line': provide a direct, skeptical interpretive verdict ranked strictly by patient-important clinical hierarchy (NOT the authors' Abstract order):\n"
+            "   - Survival & Overall Mortality: Did the intervention keep people alive longer? (All-cause mortality / overall survival).\n"
+            "   - Major Clinical Events & Morbidity: Severe, life-altering, or hospitalizing clinical events (e.g., clinical dementia diagnosis, heart attack, stroke, distant metastasis, organ failure, major bleeding).\n"
+            "   - Symptoms, Function & Quality of Life: Validated patient-reported outcomes (PROs), daily cognitive/physical functioning, and clinically significant local events.\n"
+            "   - Intermediate Surrogates & Biomarkers: Lab numbers, imaging markers, blood tests, or non-invasive intermediate events (e.g., cholesterol, amyloid scans, blood pressure, cognitive screener scores).\n"
             "   CRITICAL BOTTOM LINE RULES:\n"
-            "   (a) Open with the HIGHEST-TIER reported endpoint. If a Tier 1 or Tier 2 endpoint (especially OS/mortality) was null, non-significant after adjustment, or unmeasured, state that explicitly in the first 1-2 sentences BEFORE discussing lower-tier positive findings.\n"
-            "   (b) Explicitly flag any univariate-to-multivariable attenuation where a statistically significant unadjusted/crude effect disappears or reverses after covariate adjustment—treat this as a primary red flag for confounding/selection bias.\n"
-            "   (c) Briefly note key methodological caveats (non-randomized exposure, missing harms/compliance, baseline imbalances) alongside what the study genuinely supports.\n"
+            "   (a) NO INTERNAL TIER JARGON: NEVER use internal tier labels like 'Tier 1', 'Tier 2', 'Tier 3', or 'Tier 4' in your prose. Users find these confusing. Instead, describe endpoints using natural, plain-English clinical terms (e.g., 'Overall survival was unmeasured...', 'For major clinical illness (incident dementia)...', 'Intermediate lab and cognitive surrogates showed...').\n"
+            "   (b) Open with the HIGHEST-PRIORITY reported endpoint. If hard survival (overall mortality) or major clinical morbidity was null, non-significant after adjustment, or unmeasured, state that explicitly in the first 1-2 sentences BEFORE discussing lower-priority positive findings.\n"
+            "   (c) Explicitly flag any univariate-to-multivariable attenuation where a statistically significant unadjusted/crude effect disappears or reverses after covariate adjustment—treat this as a primary red flag for confounding/selection bias.\n"
+            "   (d) Briefly note key methodological caveats (non-randomized exposure, missing harms/compliance, baseline imbalances) alongside what the study genuinely supports.\n"
             "3. In '## Results in Context': Extract EXACT quantitative figures (e.g., exact Odds Ratios, Hazard Ratios, 95% Confidence Intervals, p-values, NNT/ARR) for ALL major endpoints or biomarkers, explicitly contrasting unadjusted/univariate vs multivariable-adjusted estimates whenever both are reported. Do not speak in vague generalities.\n"
             "4. Provide brief, clear plain-language definitions of key statistical metrics used (e.g., Odds Ratio, Hazard Ratio, I^2).\n"
             "5. In '## Assertive Critical Appraisal': Actively critique the study's methods against the triggered bias frameworks. Every critical appraisal point MUST cite the relevant rule ID (e.g. {R_ROB2_D1_RANDOMIZATION}, {R_NI_DUAL_ANALYSIS}) and an exact manuscript coordinate anchor. STRICT RULE: You are FORBIDDEN from applying arbitrary external thresholds or cut-offs not specified in the injected rules (for example, do not invent percentage cut-offs for missing data, or require Grade 3-5 only for harms).\n"
