@@ -9967,7 +9967,8 @@ ${scopedHtml}
                     const _syncEmail = (currentUser && currentUser.email) ? currentUser.email.toLowerCase() : '';
                     if (_syncEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _syncEmail === 'drb@ga.hnnhllc.com') {
                         if (!remote || !remote.exemplars || remote.exemplars.filter(e => e.is_active).length <= 1) {
-                            remote = DR_BIER_CALIBRATED_VOICE;
+                            const seededRev = Math.max(1, (voiceProfileState.base_revision || 0) + 1);
+                            remote = { ...JSON.parse(JSON.stringify(DR_BIER_CALIBRATED_VOICE)), revision: seededRev };
                             await userDocRef.set({ voice_profile: remote }, { merge: true });
                         }
                     }
