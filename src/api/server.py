@@ -5710,15 +5710,44 @@ ${scopedHtml}
                     `;
                 }).join('');
 
-                const applyFn = mode === 'summarizer' ? 'applySummarizerProposedUpdate()' : 'applyAppraisalProposedUpdate()';
-                const applyBtnHtml = data.has_updates ? `
-                    <div class="pt-1 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-700">
-                        <span class="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">Review the confirmed corrections above, then click Apply to update your document.</span>
-                        <button type="button" onclick="${applyFn}" class="shrink-0 px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                            <span>✅</span> <span>Apply Proposed Update</span>
-                        </button>
-                    </div>
-                ` : '';
+                let applyBtnHtml = '';
+                if (mode === 'summarizer') {
+                    if (data.has_updates) {
+                        applyBtnHtml = `
+                            <div class="pt-1 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-700">
+                                <span class="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">Review the confirmed corrections above, then click Apply to update your document.</span>
+                                <button type="button" onclick="applySummarizerProposedUpdate()" class="shrink-0 px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                                    <span>✅</span> <span>Apply Proposed Update</span>
+                                </button>
+                            </div>
+                        `;
+                    }
+                } else {
+                    const hasAnal = Boolean(data.has_analysis_updates && data.updated_analysis_markdown);
+                    const hasComm = Boolean(data.has_commentary_updates && data.updated_commentary_markdown);
+                    const hasLegacy = Boolean(data.has_updates && data.updated_markdown && !hasAnal && !hasComm);
+                    if (hasAnal || hasComm || hasLegacy) {
+                        const btns = [];
+                        if (hasAnal) {
+                            btns.push(`<button type="button" onclick="applyAppraisalProposedUpdate('analysis')" class="shrink-0 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5"><span>✅</span> <span>Apply to Clinical Analysis</span></button>`);
+                        }
+                        if (hasComm) {
+                            btns.push(`<button type="button" onclick="applyAppraisalProposedUpdate('commentary')" class="shrink-0 px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5"><span>✅</span> <span>Apply to Commentary</span></button>`);
+                        }
+                        if (hasAnal && hasComm) {
+                            btns.push(`<button type="button" onclick="applyAppraisalProposedUpdate('both')" class="shrink-0 px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5"><span>✨</span> <span>Apply to Both</span></button>`);
+                        }
+                        if (hasLegacy) {
+                            btns.push(`<button type="button" onclick="applyAppraisalProposedUpdate()" class="shrink-0 px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5"><span>✅</span> <span>Apply Proposed Update</span></button>`);
+                        }
+                        applyBtnHtml = `
+                            <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-700">
+                                <span class="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">Review the confirmed corrections above, then apply updates directly:</span>
+                                <div class="flex flex-wrap items-center gap-1.5">${btns.join('')}</div>
+                            </div>
+                        `;
+                    }
+                }
 
                 return `
                     <div class="p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2.5">
@@ -5932,8 +5961,13 @@ ${scopedHtml}
                     const data = await resp.json();
                     appraisalDiscussHistory.push({ role: 'user', content: critique });
                     appraisalDiscussHistory.push({ role: 'assistant', content: data.summary_response || '' });
-                    if (data.has_updates && data.updated_markdown) {
-                        appraisalPendingUpdate = { target: target, markdown: data.updated_markdown };
+                    if (data.has_updates || data.has_analysis_updates || data.has_commentary_updates) {
+                        appraisalPendingUpdate = {
+                            target: target,
+                            markdown: data.updated_markdown || '',
+                            analysis: data.updated_analysis_markdown || (target === 'analysis' ? (data.updated_markdown || '') : ''),
+                            commentary: data.updated_commentary_markdown || (target === 'commentary' ? (data.updated_markdown || '') : '')
+                        };
                     }
                     if (feed) {
                         feed.classList.remove('hidden');
@@ -5949,37 +5983,49 @@ ${scopedHtml}
                 }
             }
 
-            function applyAppraisalProposedUpdate() {
-                if (!appraisalPendingUpdate || !appraisalPendingUpdate.markdown) return;
-                const { target, markdown } = appraisalPendingUpdate;
-                if (target === 'commentary') {
+            function applyAppraisalProposedUpdate(explicitTarget) {
+                if (!appraisalPendingUpdate) return;
+                const applyTarget = explicitTarget || appraisalPendingUpdate.target || 'analysis';
+                const analysisMd = appraisalPendingUpdate.analysis || (applyTarget === 'analysis' ? appraisalPendingUpdate.markdown : '');
+                const commentaryMd = appraisalPendingUpdate.commentary || (applyTarget === 'commentary' ? appraisalPendingUpdate.markdown : '');
+
+                const applyToAnalysis = (applyTarget === 'analysis' || applyTarget === 'both') && Boolean(analysisMd);
+                const applyToCommentary = (applyTarget === 'commentary' || applyTarget === 'both') && Boolean(commentaryMd);
+                if (!applyToAnalysis && !applyToCommentary) return;
+
+                if (applyToCommentary) {
                     const ta = document.getElementById('commentaryTextarea');
                     if (ta) {
                         appraisalPrevBackup = { target: 'commentary', markdown: ta.value };
-                        ta.value = markdown;
+                        ta.value = commentaryMd;
                         updateCommentaryCharCount();
                     }
-                } else {
+                    appraisalPendingUpdate.commentary = '';
+                }
+                if (applyToAnalysis) {
                     appraisalPrevBackup = { target: 'analysis', markdown: getRawAppraisalMarkdown() };
                     if (window.ResearchAppState) {
-                        window.ResearchAppState.lastAppraisalMarkdown = markdown;
+                        window.ResearchAppState.lastAppraisalMarkdown = analysisMd;
                     }
                     const container = document.getElementById('outputMarkdown');
                     if (container) {
-                        container.innerHTML = renderAnchoredMarkdown(markdown);
+                        container.innerHTML = renderAnchoredMarkdown(analysisMd);
                         container.querySelectorAll('a').forEach(a => {
                             a.setAttribute('target', '_blank');
                             a.setAttribute('rel', 'noopener noreferrer');
                             a.classList.add('doi-link');
                         });
                     }
+                    appraisalPendingUpdate.analysis = '';
                 }
-                appraisalPendingUpdate = { target: target, markdown: '' };
+                appraisalPendingUpdate.markdown = '';
                 // Reset stale Adversarial QC Audit results so the user can run a fresh audit on the updated text
                 resetCommentaryAndQCPanels(false);
                 const undoBtn = document.getElementById('appraisalUndoUpdateBtn');
                 if (undoBtn) undoBtn.classList.remove('hidden');
-                const targetLabel = (target === 'commentary') ? 'Commentary' : 'Clinical Analysis';
+                const targetLabel = (applyToAnalysis && applyToCommentary)
+                    ? 'Clinical Analysis & Commentary'
+                    : (applyToCommentary ? 'Commentary' : 'Clinical Analysis');
                 const feed = document.getElementById('appraisalDiscussFeed');
                 if (feed) {
                     feed.classList.remove('hidden');

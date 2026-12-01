@@ -282,9 +282,9 @@ class PaperQAEngine:
             "STRICT RULES:\n"
             "1. Verify EVERY point in the feedback/audit directly against the provided MANUSCRIPT CLINICAL CONTENT & TABLES, inspecting BOTH the Clinical Analysis Appraisal and Clinician Editorial Commentary (when provided).\n"
             "2. NEVER mark a critique 'REFUTED' merely because it refers to the other document (e.g., a critique of the Clinical Analysis Appraisal when the active edit target is Commentary, or vice versa). Adjudicate every point on its factual merits against the manuscript: mark it 'CONFIRMED' or 'PARTIAL' if the manuscript supports the critique, or 'REFUTED' only if the text in question is actually accurate according to the manuscript.\n"
-            "3. If a critique identifies a real factual error, missing statistic, univariate-vs-multivariable discrepancy, or overstatement confirmed by the manuscript, mark it 'CONFIRMED' or 'PARTIAL' and cite the exact coordinate anchor(s). Apply fixes to 'updated_markdown' for any confirmed issues that belong to the ACTIVE EDIT TARGET; if a confirmed issue belongs to the OTHER document, state in 'resolution' which document it applies to (e.g., 'Confirmed in Clinical Analysis Appraisal — switch Target to Clinical Analysis to apply update').\n"
-            "4. EXACT ANCHOR CITATIONS: Every factual claim or correction in 'evidence' and 'updated_markdown' MUST use exact individual coordinate anchors from the manuscript (e.g., [Results, Table 2] [Results, Para 6]). Never invent anchors and never combine multiple numbers into one bracket.\n"
-            "5. PRESERVE STRUCTURE: If 'has_updates' is true, output the COMPLETE revised markdown in 'updated_markdown' preserving all existing section headings (# Title, ## Clinical Bottom Line, ## Results in Context, etc.), formatting, and verified coordinate anchors. Do NOT use LaTeX $...$ math. If all points are REFUTED or UNVERIFIABLE, set 'has_updates': false and 'updated_markdown': \"\".\n"
+            "3. If a critique identifies a real factual error, missing statistic, univariate-vs-multivariable discrepancy, or overstatement confirmed by the manuscript, mark it 'CONFIRMED' or 'PARTIAL' and cite the exact coordinate anchor(s). Fix confirmed issues directly in the appropriate output field: put the complete revised Clinical Analysis in 'updated_analysis_markdown' (if the Clinical Analysis needs edits) and/or put the complete revised Commentary in 'updated_commentary_markdown' (if the Commentary needs edits). You may update either or both.\n"
+            "4. EXACT ANCHOR CITATIONS: Every factual claim or correction in 'evidence', 'updated_analysis_markdown', and 'updated_commentary_markdown' MUST use exact individual coordinate anchors from the manuscript (e.g., [Results, Table 2] [Results, Para 6]). Never invent anchors and never combine multiple numbers into one bracket.\n"
+            "5. PRESERVE STRUCTURE: Whenever you output 'updated_analysis_markdown' or 'updated_commentary_markdown', output the COMPLETE revised text preserving all existing section headings (# Title, ## Clinical Bottom Line, ## Results in Context, etc.), formatting, and verified coordinate anchors. Do NOT use LaTeX $...$ math. If a document needs no changes, leave its corresponding updated_* field as \"\".\n"
             "Respond strictly as valid JSON matching this schema:\n"
             "{\n"
             '  "overall_verdict": "UPDATES_RECOMMENDED" | "REFUTED_NO_CHANGE" | "PARTIAL_UPDATES",\n'
@@ -294,11 +294,12 @@ class PaperQAEngine:
             '      "claim": "Short summary of the critique point",\n'
             '      "status": "CONFIRMED" | "REFUTED" | "PARTIAL" | "UNVERIFIABLE",\n'
             '      "evidence": "Exact numbers/quotes from the manuscript with coordinate anchor(s)",\n'
-            '      "resolution": "Specific correction made in updated_markdown, or why the current text stands"\n'
+            '      "resolution": "Specific correction made in updated_analysis_markdown / updated_commentary_markdown, or why the current text stands"\n'
             "    }\n"
             "  ],\n"
             '  "has_updates": true,\n'
-            '  "updated_markdown": "Complete revised markdown if has_updates is true, else empty string"\n'
+            '  "updated_analysis_markdown": "Complete revised Clinical Analysis markdown if it needs updates, else empty string",\n'
+            '  "updated_commentary_markdown": "Complete revised Clinician Editorial Commentary if it needs updates, else empty string"\n'
             "}"
         )
 
@@ -338,10 +339,26 @@ class PaperQAEngine:
             cleaned = re.sub(r"^```(?:json)?|```$", "", raw_json.strip(), flags=re.MULTILINE).strip()
             parsed = json.loads(cleaned)
 
-        updated_md = (parsed.get("updated_markdown") or "").strip()
-        if updated_md:
-            san = sanitize_and_verify_appraisal(updated_md, valid_anchor_dict)
-            updated_md = san.cleaned_markdown
+        updated_analysis_md = (parsed.get("updated_analysis_markdown") or "").strip()
+        updated_commentary_md = (parsed.get("updated_commentary_markdown") or "").strip()
+        legacy_updated_md = (parsed.get("updated_markdown") or "").strip()
+
+        if not updated_analysis_md and not updated_commentary_md and legacy_updated_md:
+            if target == "commentary":
+                updated_commentary_md = legacy_updated_md
+            else:
+                updated_analysis_md = legacy_updated_md
+
+        if updated_analysis_md:
+            san = sanitize_and_verify_appraisal(updated_analysis_md, valid_anchor_dict)
+            updated_analysis_md = san.cleaned_markdown
+        if updated_commentary_md:
+            san = sanitize_and_verify_appraisal(updated_commentary_md, valid_anchor_dict)
+            updated_commentary_md = san.cleaned_markdown
+
+        has_analysis_updates = bool(updated_analysis_md)
+        has_commentary_updates = bool(updated_commentary_md)
+        primary_updated_md = updated_commentary_md if target == "commentary" else updated_analysis_md
 
         return {
             "status": "success",
@@ -349,8 +366,12 @@ class PaperQAEngine:
             "overall_verdict": parsed.get("overall_verdict", "PARTIAL_UPDATES"),
             "summary_response": parsed.get("summary_response", ""),
             "point_by_point": parsed.get("point_by_point", []),
-            "has_updates": bool(parsed.get("has_updates")) and bool(updated_md),
-            "updated_markdown": updated_md,
+            "has_updates": has_analysis_updates or has_commentary_updates,
+            "has_analysis_updates": has_analysis_updates,
+            "has_commentary_updates": has_commentary_updates,
+            "updated_analysis_markdown": updated_analysis_md,
+            "updated_commentary_markdown": updated_commentary_md,
+            "updated_markdown": primary_updated_md,
             "selected_model": used_model
         }
 
