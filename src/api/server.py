@@ -9965,8 +9965,8 @@ ${scopedHtml}
 
                     // If user is Dr. Bier (Master Admin or drb@ga*) and exemplars are empty/incomplete, seed with Dr. Bier's calibrated profile
                     const _syncEmail = (currentUser && currentUser.email) ? currentUser.email.toLowerCase() : '';
-                    if (_syncEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _syncEmail === 'drb@ga' || _syncEmail.startsWith('drb@ga.')) {
-                        if (!remote || !remote.exemplars || remote.exemplars.length <= 1) {
+                    if (_syncEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _syncEmail === 'drb@ga.hnnhllc.com') {
+                        if (!remote || !remote.exemplars || remote.exemplars.filter(e => e.is_active).length <= 1) {
                             remote = DR_BIER_CALIBRATED_VOICE;
                             await userDocRef.set({ voice_profile: remote }, { merge: true });
                         }
