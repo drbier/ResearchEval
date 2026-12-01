@@ -2671,8 +2671,19 @@ def index_page():
                         </button>
                     </div>
 
+                    <!-- Settings Tabs -->
+                    <div class="px-5 pt-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center gap-2">
+                        <button type="button" id="settingsTabBtnAppearance" onclick="switchSettingsTab('appearance')" class="px-3.5 py-2 text-xs font-semibold border-b-2 border-sky-600 text-sky-700 dark:text-sky-300 transition cursor-pointer">
+                            🎨 Appearance
+                        </button>
+                        <button type="button" id="settingsTabBtnClinician" onclick="switchSettingsTab('clinician')" class="px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer">
+                            🩺 Clinician
+                        </button>
+                    </div>
+
                     <!-- Modal Body -->
                     <div class="p-5 sm:p-6 overflow-y-auto space-y-6 text-xs sm:text-sm">
+                        <div id="settingsTabAppearance" class="space-y-6">
                         <!-- Section 1: Appearance Mode -->
                         <section class="space-y-3">
                             <div class="flex items-center justify-between">
@@ -2713,11 +2724,48 @@ def index_page():
                             </div>
                         </section>
 
-                        <!-- Section 2: Default Startup View -->
+                        <!-- Section 3: Highlight Accent Color -->
                         <section class="space-y-3">
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">2. Default Startup View</h3>
+                                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        2. Highlight Color (Currently: <span id="activeHighlightName">Warm Amber</span>)
+                                    </h3>
+                                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                                        Colors the PDF manuscript crop box, viewport pulse glow, and coordinate citation pills.
+                                    </p>
+                                </div>
+                                <span id="activeHighlightBadge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                    Active
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="highlightColorGrid"></div>
+                        </section>
+
+                        <!-- Section 4: Live Preview -->
+                        <section class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live Preview</span>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <span class="text-xs text-slate-600 dark:text-slate-300">Active Pill:</span>
+                                <button class="anchor-pill active px-2.5 py-1 text-xs font-semibold rounded shadow-2xs leading-none">[Res, p6]</button>
+                                <button class="anchor-pill px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 leading-none">[Disc, p1]</button>
+                                <div class="flex items-center gap-2 pl-3 border-l border-slate-300 dark:border-slate-700">
+                                    <span class="text-xs text-slate-600 dark:text-slate-300">Hitbox Glow:</span>
+                                    <div id="previewHitbox" class="px-3 py-1 rounded text-xs font-mono border" style="border-color: var(--highlight-border); background-color: var(--highlight-bg); box-shadow: 0 0 0 2px var(--highlight-ring), 0 0 10px var(--highlight-glow);">
+                                        Manuscript Excerpt
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        </div><!-- /settingsTabAppearance -->
+                        <div id="settingsTabClinician" class="hidden space-y-6">
+                        <!-- Section 1 (Clinician): Default Startup View -->
+                        <section class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Default Startup View</h3>
                                     <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Select which tool opens automatically when loading F.A.C.T.</p>
                                 </div>
                             </div>
@@ -2761,46 +2809,11 @@ def index_page():
                             </div>
                         </section>
 
-                        <!-- Section 3: Highlight Accent Color -->
-                        <section class="space-y-3">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                        3. Highlight Color (Currently: <span id="activeHighlightName">Warm Amber</span>)
-                                    </h3>
-                                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                                        Colors the PDF manuscript crop box, viewport pulse glow, and coordinate citation pills.
-                                    </p>
-                                </div>
-                                <span id="activeHighlightBadge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                                    Active
-                                </span>
-                            </div>
-
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="highlightColorGrid"></div>
-                        </section>
-
-                        <!-- Section 4: Live Preview -->
-                        <section class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-2">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live Preview</span>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <span class="text-xs text-slate-600 dark:text-slate-300">Active Pill:</span>
-                                <button class="anchor-pill active px-2.5 py-1 text-xs font-semibold rounded shadow-2xs leading-none">[Res, p6]</button>
-                                <button class="anchor-pill px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 leading-none">[Disc, p1]</button>
-                                <div class="flex items-center gap-2 pl-3 border-l border-slate-300 dark:border-slate-700">
-                                    <span class="text-xs text-slate-600 dark:text-slate-300">Hitbox Glow:</span>
-                                    <div id="previewHitbox" class="px-3 py-1 rounded text-xs font-mono border" style="border-color: var(--highlight-border); background-color: var(--highlight-bg); box-shadow: 0 0 0 2px var(--highlight-ring), 0 0 10px var(--highlight-glow);">
-                                        Manuscript Excerpt
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
                         <!-- Section 5: Clinician Voice Profile & Exemplars (Dual Firestore / Local Sync) -->
                         <section id="settingsVoiceSection" class="space-y-4 pt-3 border-t border-slate-200 dark:border-slate-800">
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">5. Clinician Voice Profile &amp; Exemplars</h3>
+                                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">2. Clinician Voice Profile &amp; Exemplars</h3>
                                     <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Calibrate editorial commentary voice, clinical philosophy, and past writing exemplars.</p>
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -2929,6 +2942,7 @@ def index_page():
                                 </button>
                             </div>
                         </section>
+                        </div><!-- /settingsTabClinician -->
                     </div>
 
                     <!-- Modal Footer -->
@@ -4800,6 +4814,26 @@ def index_page():
                 }
             }
 
+            function switchSettingsTab(tab) {
+                const isClinician = (tab === 'clinician');
+                const appPane = document.getElementById('settingsTabAppearance');
+                const clinPane = document.getElementById('settingsTabClinician');
+                const appBtn = document.getElementById('settingsTabBtnAppearance');
+                const clinBtn = document.getElementById('settingsTabBtnClinician');
+                if (appPane) appPane.classList.toggle('hidden', isClinician);
+                if (clinPane) clinPane.classList.toggle('hidden', !isClinician);
+                if (appBtn) {
+                    appBtn.className = isClinician
+                        ? 'px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer'
+                        : 'px-3.5 py-2 text-xs font-semibold border-b-2 border-sky-600 text-sky-700 dark:text-sky-300 transition cursor-pointer';
+                }
+                if (clinBtn) {
+                    clinBtn.className = isClinician
+                        ? 'px-3.5 py-2 text-xs font-semibold border-b-2 border-sky-600 text-sky-700 dark:text-sky-300 transition cursor-pointer'
+                        : 'px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer';
+                }
+            }
+
             function openSettingsModal(section) {
                 const m = document.getElementById('settingsModal');
                 if (m) {
@@ -4807,10 +4841,13 @@ def index_page():
                     updateThemeModalUI();
                     renderVoiceModalUI();
                     if (section === 'voice') {
+                        switchSettingsTab('clinician');
                         setTimeout(() => {
                             const vs = document.getElementById('settingsVoiceSection');
                             if (vs) vs.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }, 50);
+                    } else {
+                        switchSettingsTab('appearance');
                     }
                 }
             }
