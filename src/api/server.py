@@ -9553,9 +9553,10 @@ ${scopedHtml}
                             };
                         }
                     }
-                    // If user is Master Admin and has no exemplars loaded, seed with Dr. Bier's calibrated profile
-                    if (currentUser && currentUser.email && currentUser.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
-                        if (!voiceProfileState.exemplars || voiceProfileState.exemplars.length === 0) {
+                    // If user is Dr. Bier (Master Admin or drb@ga*) and has <= 1 exemplar loaded, seed with Dr. Bier's calibrated profile
+                    const _uEmail = (currentUser && currentUser.email) ? currentUser.email.toLowerCase() : '';
+                    if (_uEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _uEmail === 'drb@ga' || _uEmail.startsWith('drb@ga.')) {
+                        if (!voiceProfileState.exemplars || voiceProfileState.exemplars.length <= 1) {
                             voiceProfileState = JSON.parse(JSON.stringify(DR_BIER_CALIBRATED_VOICE));
                             localStorage.setItem('fact_voice_profile', JSON.stringify(voiceProfileState));
                         }
@@ -9962,9 +9963,10 @@ ${scopedHtml}
                     const userData = docSnap.exists ? docSnap.data() : {};
                     let remote = userData.voice_profile || null;
 
-                    // If user is Master Admin (drbiernd@gmail.com) and exemplars are empty, seed with Dr. Bier's calibrated profile
-                    if (currentUser && currentUser.email && currentUser.email.toLowerCase() === MASTER_ADMIN_EMAIL.toLowerCase()) {
-                        if (!remote || !remote.exemplars || remote.exemplars.length === 0) {
+                    // If user is Dr. Bier (Master Admin or drb@ga*) and exemplars are empty/incomplete, seed with Dr. Bier's calibrated profile
+                    const _syncEmail = (currentUser && currentUser.email) ? currentUser.email.toLowerCase() : '';
+                    if (_syncEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _syncEmail === 'drb@ga' || _syncEmail.startsWith('drb@ga.')) {
+                        if (!remote || !remote.exemplars || remote.exemplars.length <= 1) {
                             remote = DR_BIER_CALIBRATED_VOICE;
                             await userDocRef.set({ voice_profile: remote }, { merge: true });
                         }
