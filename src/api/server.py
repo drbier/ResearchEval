@@ -8148,6 +8148,16 @@ ${scopedHtml}
                         ta.value = '';
                         updateCommentaryCharCount();
                     }
+                }
+                ['', 'thinking_'].forEach(prefix => {
+                    const qcSection = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
+                    const badge = document.getElementById(prefix ? `${prefix}QcIntegrityBadge` : 'qcIntegrityBadge');
+                    const summaryVerdict = document.getElementById(prefix ? `${prefix}QcSummaryVerdict` : 'qcSummaryVerdict');
+                    const caveatBox = document.getElementById(prefix ? `${prefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
+                    const feed = document.getElementById(prefix ? `${prefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
+                    if (qcSection) qcSection.classList.add('hidden');
+                    if (badge) {
+                        badge.innerText = 'PENDING';
                         badge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700';
                     }
                     if (summaryVerdict) summaryVerdict.innerText = '';
