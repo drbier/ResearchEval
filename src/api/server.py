@@ -10806,7 +10806,7 @@ ${scopedHtml}
                 }
             });
         </script>
-        <script src="/static/js/guided-tour.js?v=1"></script>
+        <script src="/static/js/guided-tour.js?v=2"></script>
     </body>
     </html>
     """
