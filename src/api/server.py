@@ -1665,6 +1665,7 @@ def index_page():
         <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=2">
         <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png?v=2">
         <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=2">
+        <link rel="stylesheet" href="/static/css/guided-tour.css?v=1">
         <script src="https://cdn.tailwindcss.com"></script>
         <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
         <script>
@@ -2418,6 +2419,12 @@ def index_page():
 
                     <!-- Auth & User Access Header Area -->
                     <div id="authHeaderArea" class="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
+                        <!-- Interactive Guided Tour Button -->
+                        <button id="guidedTourBtn" onclick="if(typeof startFactGuidedTour==='function') startFactGuidedTour()" class="relative px-2.5 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold shrink-0" title="Take Interactive Guided Tour" aria-label="Guided Tour">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2a10 10 0 100 20 10 10 0 000-20zm3.536 6.464l-2.121 5.657-5.657 2.121 2.121-5.657 5.657-2.121z"></path></svg>
+                            <span class="hidden xl:inline">Tour</span>
+                        </button>
+
                         <!-- Settings Gear Button (Always Accessible) -->
                         <button id="settingsBtn" onclick="openSettingsModal()" class="relative p-2 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer" title="Display & Highlight Settings" aria-label="Settings">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
@@ -2653,8 +2660,8 @@ def index_page():
             </div>
 
             <!-- Display & Appearance Settings Modal (Modeled after HomeoWonk) -->
-            <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 transition-opacity" onclick="if(event.target===this) closeSettingsModal();">
-                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-xl w-full flex flex-col max-h-[92vh] overflow-hidden text-slate-900 dark:text-slate-100 transition-colors">
+            <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 transition-opacity tour-shiftable-modal-backdrop" onclick="if(event.target===this) closeSettingsModal();">
+                <div id="settingsModalPanel" class="tour-shiftable-modal bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-xl w-full flex flex-col max-h-[92vh] overflow-hidden text-slate-900 dark:text-slate-100 transition-colors">
                     <!-- Modal Header -->
                     <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 flex items-center justify-between">
                         <div class="flex items-center gap-3">
@@ -8016,20 +8023,6 @@ ${scopedHtml}
                         ta.value = '';
                         updateCommentaryCharCount();
                     }
-                    const promptEl = document.getElementById('commentaryCustomPrompt');
-                    if (promptEl) {
-                        promptEl.value = '';
-                    }
-                }
-                ['', 'thinking_'].forEach(prefix => {
-                    const qcSec = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
-                    const badge = document.getElementById(prefix ? `${prefix}QcIntegrityBadge` : 'qcIntegrityBadge');
-                    const summaryVerdict = document.getElementById(prefix ? `${prefix}QcSummaryVerdict` : 'qcSummaryVerdict');
-                    const caveatBox = document.getElementById(prefix ? `${prefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
-                    const feed = document.getElementById(prefix ? `${prefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
-                    if (qcSec) qcSec.classList.add('hidden');
-                    if (badge) {
-                        badge.innerText = 'Pending';
                         badge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700';
                     }
                     if (summaryVerdict) summaryVerdict.innerText = '';
@@ -10678,6 +10671,7 @@ ${scopedHtml}
                 }
             });
         </script>
+        <script src="/static/js/guided-tour.js?v=1"></script>
     </body>
     </html>
     """

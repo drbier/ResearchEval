@@ -1,0 +1,93 @@
+/* F.A.C.T. In-App Guided Tour Styles */
+
+#app-guided-tour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 11000;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+#app-guided-tour-root .tour-backdrop-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#app-guided-tour-root .tour-backdrop-rect {
+  pointer-events: auto;
+  transition: all 0.25s ease;
+}
+
+#app-guided-tour-root .tour-highlight-ring {
+  position: absolute;
+  border: 2px solid var(--highlight-hex, #d97706);
+  border-radius: 12px;
+  pointer-events: none;
+  box-shadow: 0 0 0 4px var(--highlight-ring-glow, rgba(217, 119, 6, 0.28));
+  animation: factTourPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
+}
+
+@keyframes factTourPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+#app-guided-tour-root .tour-tooltip-card {
+  position: fixed;
+  z-index: 11001;
+  border-radius: 18px;
+  padding: 20px 22px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  transition: top 0.25s ease, left 0.25s ease, bottom 0.25s ease, right 0.25s ease, width 0.25s ease;
+  font-family: inherit;
+}
+
+html.dark #app-guided-tour-root .tour-tooltip-card {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #1e293b;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+}
+
+#app-guided-tour-root .tour-eyebrow {
+  color: var(--highlight-hex, #d97706);
+}
+
+#app-guided-tour-root .tour-progress-fill {
+  background-color: var(--highlight-hex, #d97706);
+  transition: width 0.25s ease;
+}
+
+#app-guided-tour-root .tour-next-btn {
+  background-color: var(--highlight-hex, #d97706);
+  color: #ffffff;
+}
+
+#app-guided-tour-root .tour-next-btn:hover {
+  filter: brightness(0.92);
+}
+
+/* Side-by-side modal shift on desktop during tour steps with dockPosition="side-right" */
+@media (min-width: 1024px) {
+  body[data-tour-modal-shift="true"] .tour-shiftable-modal-backdrop {
+    justify-content: flex-start !important;
+    padding-left: 24px !important;
+  }
+
+  body[data-tour-modal-shift="true"] .tour-shiftable-modal {
+    max-width: calc(100vw - 420px) !important;
+  }
+}
