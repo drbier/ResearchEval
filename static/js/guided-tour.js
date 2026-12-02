@@ -443,7 +443,10 @@
     const discussPanel = document.getElementById("appraisalDiscussPanel");
     if (discussPanel) discussPanel.classList.add("hidden");
     const exportMenu = document.getElementById("exportMenuDropdown");
-    if (exportMenu) exportMenu.classList.add("hidden");
+    if (exportMenu) {
+      exportMenu.classList.add("hidden");
+      exportMenu.style.display = "";
+    }
 
     if (activeLeftTab && typeof switchLeftTab === "function") {
       switchLeftTab(activeLeftTab);
@@ -509,23 +512,11 @@
         id: "master-nav",
         title: "The F.A.C.T. 3-Mode Workflow",
         description:
-          "Move seamlessly across the three core workspaces: Find (search verified PubMed & Europe PMC studies), Analyze (deep single-paper critical appraisal), and Contextualize (multi-paper synthesis briefings).",
+          "Move seamlessly across the three core workspaces:\n• Find — search verified PubMed & Europe PMC studies\n• Analyze — deep single-paper critical appraisal\n• Contextualize — multi-paper synthesis briefings",
         targetSelector: "#masterTabFinder & #masterTabAppraisal & #masterTabSummarizer",
         placement: "bottom",
         onEnter: () => {
           if (typeof closeSettingsModal === "function") closeSettingsModal();
-        },
-      },
-      {
-        id: "unified-input",
-        title: "Direct Paper Input: PDF or Link / PMID",
-        description:
-          "Already have a paper? Upload a PDF directly or switch to Link / PMID to paste a PubMed URL, PMID, PMC ID, or DOI. F.A.C.T. automatically fetches full text when available.",
-        targetSelector: "#tabPdfBtn & #tabUrlBtn & #tabPdf, #tabPdfBtn & #tabUrlBtn & #tabUrl",
-        placement: "bottom",
-        onEnter: () => {
-          if (typeof closeSettingsModal === "function") closeSettingsModal();
-          if (typeof switchMasterMode === "function") switchMasterMode("appraisal");
         },
       },
       {
@@ -556,10 +547,33 @@
         },
       },
       {
+        id: "analyze-intro",
+        title: "Phase 2 — Analyze: Critical Appraisal Workspace",
+        description:
+          "Analyze is your split-pane critical appraisal workbench: structured clinical evaluation, Q&A, audit trail, and commentary on the left, paired with the live highlighted source manuscript on the right.",
+        targetSelector: "#masterTabAppraisal & #leftPane & #rightPane, #masterTabAppraisal",
+        placement: "bottom",
+        dockPosition: "bottom-right",
+        onEnter: () => {
+          ensureDemoAppraisalWorkspace("appraisal");
+        },
+      },
+      {
+        id: "unified-input",
+        title: "Phase 2 — Direct Paper Input: PDF or Link / PMID",
+        description:
+          "To start an analysis, upload a PDF directly or switch to Link / PMID to paste a PubMed URL, PMID, PMC ID, or DOI. F.A.C.T. automatically fetches full text when available and runs the appraisal.",
+        targetSelector: "#tabPdfBtn & #tabUrlBtn & #tabPdf, #tabPdfBtn & #tabUrlBtn & #tabUrl",
+        placement: "bottom",
+        onEnter: () => {
+          ensureDemoAppraisalWorkspace("appraisal");
+        },
+      },
+      {
         id: "analyze-framework",
         title: "Phase 2 — Study Design Triage & Frameworks",
         description:
-          "When you analyze a paper, F.A.C.T. automatically detects its study design (here: Randomized Controlled Trial) and applies specialized methodological rules. Click the badge anytime to switch frameworks and re-analyze.",
+          "Once loaded, F.A.C.T. automatically detects the study design (here: Randomized Controlled Trial) and applies specialized methodological rules. Click the badge anytime to switch frameworks and re-analyze.",
         targetSelector: "#studyBadgeBtn & #studyFrameworkMenu, #studyBadgeBtn",
         placement: "left",
         onEnter: () => {
@@ -572,9 +586,10 @@
         id: "analyze-pills",
         title: "Phase 2 — Clinical Analysis & Source Hyperlinks",
         description:
-          "Every key finding and methodological critique includes clickable coordinate pills (like 📍 Page 5 · Results · Table 2). Clicking any pill jumps directly to the exact passage in the source manuscript.",
-        targetSelector: "#outputMarkdown [data-tour-demo-pill='primary'] & #leftTabAppraisalBtn, #outputMarkdown",
-        placement: "right",
+          "Every key finding includes clickable coordinate pills (like 📍 Page 5 · Results · Table 2). Clicking any pill jumps directly to and highlights the exact passage in the source manuscript on the right.",
+        targetSelector: "#outputMarkdown [data-tour-demo-pill='primary'] & #rightPane [data-tour-demo-highlight='true'], #outputMarkdown",
+        placement: "bottom",
+        dockPosition: "bottom-right",
         onEnter: () => {
           ensureDemoAppraisalWorkspace("appraisal");
         },
@@ -634,7 +649,7 @@
         id: "analyze-commentary-qc",
         title: "Phase 2 — Commentary & Adversarial QC Audit",
         description:
-          "Generate clinician-voiced commentary from the appraisal, then run Adversarial QC Audit to verify every number, p-value, and caveat against the source PDF before publishing.",
+          "Generate clinician-voiced commentary from the appraisal, then run Adversarial QC Audit—a separate, independent model that cross-checks every number, p-value, and caveat against the source PDF so it doesn't just parrot its own output.",
         targetSelector: "#leftTabCommentaryBtn & #commentaryTextarea & #qcAuditSection",
         placement: "right",
         onEnter: () => {
@@ -646,12 +661,15 @@
         title: "Phase 2 — One-Click Export & WordPress Copy",
         description:
           "Open Export / Copy to copy Gutenberg-ready WordPress Visual formatting (preserving headers & coordinate pills), raw HTML, Markdown, or printable PDF reports.",
-        targetSelector: "#exportMenuBtn & #exportMenuDropdown",
+        targetSelector: "#exportMenuBtn & #exportMenuDropdown, #exportMenuBtn",
         placement: "left",
         onEnter: () => {
           ensureDemoAppraisalWorkspace("appraisal");
           const menu = document.getElementById("exportMenuDropdown");
-          if (menu) menu.classList.remove("hidden");
+          if (menu) {
+            menu.classList.remove("hidden");
+            menu.style.display = "block";
+          }
         },
       },
       {
@@ -1014,7 +1032,7 @@
         <button type="button" data-tour-action="close" aria-label="Close tour" style="background:none;border:none;color:#94a3b8;cursor:pointer;padding:2px;font-size:16px;line-height:1;">✕</button>
       </div>
       <h3 style="font-size:17px;font-weight:800;line-height:1.25;margin:0 0 8px 0;">${escapeHtml(step.title)}</h3>
-      <p style="font-size:13px;line-height:1.55;margin:0 0 16px 0;opacity:0.85;">${escapeHtml(step.description)}</p>
+      <p style="font-size:13px;line-height:1.55;margin:0 0 16px 0;opacity:0.85;white-space:pre-line;">${escapeHtml(step.description)}</p>
       <div style="width:100%;height:4px;background:rgba(148,163,184,0.25);border-radius:999px;overflow:hidden;margin-bottom:14px;">
         <div class="tour-progress-fill" style="height:100%;width:${progressPct}%;"></div>
       </div>
