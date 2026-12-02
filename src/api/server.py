@@ -3078,6 +3078,28 @@ def index_page():
                     <!-- Search Status / Metadata Banner -->
                     <div id="finderStatusBanner" class="hidden rounded-lg p-3 text-xs flex items-center justify-between border"></div>
 
+                    <!-- Sort Controls Bar (Shown when results are available) -->
+                    <div id="finderSortBar" class="hidden flex flex-wrap items-center justify-between gap-2 px-1">
+                        <span id="finderSortSummary" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                            Sorted by Match % (Highest first)
+                        </span>
+                        <div class="flex items-center gap-1.5" role="group" aria-label="Sort search results">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">Sort by:</span>
+                            <button type="button" id="finderSortBtnMatch" onclick="setFinderSort('match')" class="px-2.5 py-1 rounded-md text-xs font-semibold border transition cursor-pointer flex items-center gap-1 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700">
+                                <span>Match</span>
+                                <span data-sort-dir>↓</span>
+                            </button>
+                            <button type="button" id="finderSortBtnYear" onclick="setFinderSort('year')" class="px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center gap-1 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">
+                                <span>Year</span>
+                                <span data-sort-dir class="opacity-40">↓</span>
+                            </button>
+                            <button type="button" id="finderSortBtnAlpha" onclick="setFinderSort('alpha')" class="px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center gap-1 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">
+                                <span>Alphabetical</span>
+                                <span data-sort-dir class="opacity-40">↑</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Verified Study Results List -->
                     <div id="finderResultsList" class="space-y-4 pt-1">
                         <div class="text-center py-12 text-slate-400 text-xs">
@@ -4995,6 +5017,8 @@ def index_page():
                     banner.innerHTML = '<span>⏳ Searching PubMed & Europe PMC and verifying against published abstracts...</span>';
                     banner.classList.remove('hidden');
                 }
+                const sortBarInit = document.getElementById('finderSortBar');
+                if (sortBarInit) sortBarInit.classList.add('hidden');
 
                 const forceRefresh = document.getElementById('finderForceRefresh')?.checked || false;
                 try {
@@ -5057,6 +5081,8 @@ def index_page():
                         `;
                         renderFinderResults(data.qualifying_papers);
                     } else {
+                        const sortBarEmpty = document.getElementById('finderSortBar');
+                        if (sortBarEmpty) sortBarEmpty.classList.add('hidden');
                         banner.className = "rounded-lg p-3 text-xs flex items-center justify-between border bg-rose-50 text-rose-800 border-rose-200";
                         banner.innerHTML = `<span>⚠️ ${data.message || 'Search Failed: No literature candidates matching clinical criteria located.'}</span>`;
                         resultsList.innerHTML = `
@@ -5079,16 +5105,115 @@ def index_page():
                 }
             }
 
+            window.ResearchAppState.finderSortBy = 'match';
+            window.ResearchAppState.finderSortDir = 'desc';
+
+            function setFinderSort(field) {
+                if (window.ResearchAppState.finderSortBy === field) {
+                    window.ResearchAppState.finderSortDir =
+                        window.ResearchAppState.finderSortDir === 'desc' ? 'asc' : 'desc';
+                } else {
+                    window.ResearchAppState.finderSortBy = field;
+                    // Default direction: Match -> desc (highest), Year -> desc (newest), Alpha -> asc (A->Z)
+                    window.ResearchAppState.finderSortDir = field === 'alpha' ? 'asc' : 'desc';
+                }
+                updateFinderSortUI();
+                renderFinderResults(window.ResearchAppState.finderResults || []);
+            }
+
+            function updateFinderSortUI() {
+                const field = window.ResearchAppState.finderSortBy || 'match';
+                const dir = window.ResearchAppState.finderSortDir || 'desc';
+                const activeClasses = "px-2.5 py-1 rounded-md text-xs font-semibold border transition cursor-pointer flex items-center gap-1 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700";
+                const idleClasses = "px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer flex items-center gap-1 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700";
+
+                const map = {
+                    match: { id: 'finderSortBtnMatch', defaultDir: 'desc' },
+                    year: { id: 'finderSortBtnYear', defaultDir: 'desc' },
+                    alpha: { id: 'finderSortBtnAlpha', defaultDir: 'asc' },
+                };
+
+                Object.entries(map).forEach(([key, cfg]) => {
+                    const btn = document.getElementById(cfg.id);
+                    if (!btn) return;
+                    const isActive = key === field;
+                    btn.className = isActive ? activeClasses : idleClasses;
+                    const dirSpan = btn.querySelector('[data-sort-dir]');
+                    if (dirSpan) {
+                        const shownDir = isActive ? dir : cfg.defaultDir;
+                        dirSpan.textContent = shownDir === 'desc' ? '↓' : '↑';
+                        dirSpan.className = isActive ? 'font-bold' : 'opacity-40';
+                    }
+                });
+
+                const summary = document.getElementById('finderSortSummary');
+                if (summary) {
+                    const labels = {
+                        match: dir === 'desc' ? 'Match % (Highest first)' : 'Match % (Lowest first)',
+                        year: dir === 'desc' ? 'Year (Newest first)' : 'Year (Oldest first)',
+                        alpha: dir === 'asc' ? 'Alphabetical (A → Z)' : 'Alphabetical (Z → A)',
+                    };
+                    summary.textContent = `Sorted by ${labels[field] || labels.match}`;
+                }
+            }
+
+            function getSortedFinderPapers(papers) {
+                const field = window.ResearchAppState.finderSortBy || 'match';
+                const dir = window.ResearchAppState.finderSortDir || 'desc';
+                const mult = dir === 'asc' ? 1 : -1;
+
+                const parseYear = (val) => {
+                    const m = String(val || '').match(/\d{4}/);
+                    return m ? parseInt(m[0], 10) : null;
+                };
+
+                return [...papers].sort((a, b) => {
+                    if (field === 'match') {
+                        const sa = Number(a.match_score ?? 0);
+                        const sb = Number(b.match_score ?? 0);
+                        if (sa !== sb) return (sa - sb) * mult;
+                        const ya = parseYear(a.year) ?? -Infinity;
+                        const yb = parseYear(b.year) ?? -Infinity;
+                        return yb - ya;
+                    }
+                    if (field === 'year') {
+                        const ya = parseYear(a.year);
+                        const yb = parseYear(b.year);
+                        // Always push missing/N/A years to the bottom
+                        if (ya === null && yb === null) return 0;
+                        if (ya === null) return 1;
+                        if (yb === null) return -1;
+                        if (ya !== yb) return (ya - yb) * mult;
+                        return Number(b.match_score ?? 0) - Number(a.match_score ?? 0);
+                    }
+                    if (field === 'alpha') {
+                        const ta = String(a.title || '').trim().toLowerCase();
+                        const tb = String(b.title || '').trim().toLowerCase();
+                        return ta.localeCompare(tb) * mult;
+                    }
+                    return 0;
+                });
+            }
+
             function renderFinderResults(papers) {
                 const resultsList = document.getElementById('finderResultsList');
+                const sortBar = document.getElementById('finderSortBar');
                 if (!resultsList) return;
 
                 if (!papers || papers.length === 0) {
+                    if (sortBar) sortBar.classList.add('hidden');
                     resultsList.innerHTML = '<div class="text-center py-10 text-slate-400 text-xs">No papers to display.</div>';
                     return;
                 }
 
-                resultsList.innerHTML = papers.map((p, idx) => {
+                if (sortBar) {
+                    sortBar.classList.remove('hidden');
+                    updateFinderSortUI();
+                }
+
+                const sortedPapers = getSortedFinderPapers(papers);
+
+                resultsList.innerHTML = sortedPapers.map((p, idx) => {
                     const matchScore = p.match_score || 50;
                     const scoreColor = matchScore >= 80 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
                                        matchScore >= 65 ? 'bg-sky-100 text-sky-800 border-sky-300' :
