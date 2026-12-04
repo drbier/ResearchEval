@@ -9311,7 +9311,7 @@ ${scopedHtml}
                     const answerHtml = renderAnchoredMarkdown(data.answer || data.message || 'No answer generated.');
                     const cachedBadge = data.cached ? `<span class="ml-2 inline-flex items-center px-1.5 py-0.2 text-[10px] bg-emerald-100 text-emerald-800 rounded font-normal">⚡ Cached ($0.00)</span>` : '';
 
-                    const turnIndex = askConversationHistory.length;
+                    const assistantTurnIndex = askConversationHistory.length + 1;
                     const rawAnswerText = data.answer || data.message || '';
                     const assistantMsgEl = document.createElement('div');
                     assistantMsgEl.className = 'flex justify-start';
@@ -9319,7 +9319,7 @@ ${scopedHtml}
                         <div class="max-w-[90%] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-lg px-3.5 py-2.5 shadow-2xs space-y-2 group">
                             <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between">
                                 <span>Study Wonk Answer ${cachedBadge}</span>
-                                <button onclick="copySingleCleanAnswer(this, ${turnIndex})" class="px-2 py-0.5 rounded text-[10px] font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-transparent hover:border-emerald-300 dark:hover:border-emerald-800 transition cursor-pointer flex items-center gap-1" title="Copy this response without bracket coordinate anchors for pasting into dialogue">
+                                <button onclick="copySingleCleanAnswer(this, ${assistantTurnIndex})" class="px-2 py-0.5 rounded text-[10px] font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-transparent hover:border-emerald-300 dark:hover:border-emerald-800 transition cursor-pointer flex items-center gap-1" title="Copy this response without bracket coordinate anchors for pasting into dialogue">
                                     <span>📋</span> <span>Copy Clean</span>
                                 </button>
                             </div>
