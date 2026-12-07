@@ -2053,6 +2053,10 @@ def index_page():
                 font-size: 0.75rem;
                 line-height: 1;
             }
+            .stat-badge-detail {
+                text-transform: none;
+                letter-spacing: normal;
+            }
             html.dark .resizer {
                 background-color: #334155 !important;
             }
@@ -6850,6 +6854,19 @@ ${scopedHtml}
                     .replace(/'/g, '&#039;');
             }
 
+            function formatStatBadgeDetail(rawDetail) {
+                if (!rawDetail) return '';
+                const plain = String(rawDetail)
+                    .replace(/<[^>]+>/g, '')
+                    .replace(/&amp;/gi, '&')
+                    .replace(/&lt;/gi, '<')
+                    .replace(/&gt;/gi, '>')
+                    .replace(/&quot;/gi, '"')
+                    .replace(/&#0*39;|&#x0*27;/gi, "'")
+                    .trim();
+                return escapeHtml(plain);
+            }
+
             let currentActiveLeftTab = 'appraisal';
 
             function updateExportToggleUI() {
@@ -7668,18 +7685,18 @@ ${escapeHtml(thought)}
                     s = s.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
                     // Replace Statistical Significance Visual Badges for Export
                     s = s.replace(/\[(?:NOT\s+STATISTICALLY\s+SIGNIFICANT|NOT\s+SIGNIFICANT|NON-SIGNIFICANT|NULL\s+RESULT)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                        const detail = (detail1 || detail2 || '').trim();
-                        const text = detail ? `Not Significant (${escapeHtml(detail)})` : 'Not Significant';
+                        const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                        const text = detail ? `Not Significant <span style="text-transform:none; letter-spacing:normal;">(${detail})</span>` : 'Not Significant';
                         return `<span class="stat-badge-export-not-sig" style="display:inline-block; background-color:#fffbeb; color:#b45309; border:1px solid #fde68a; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">⊘ ${text}</span>`;
                     });
                     s = s.replace(/\[(?:STATISTICALLY\s+SIGNIFICANT|SIGNIFICANT\s+RESULT|STATISTICALLY\s+PROVEN)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                        const detail = (detail1 || detail2 || '').trim();
-                        const text = detail ? `Significant (${escapeHtml(detail)})` : 'Statistically Significant';
+                        const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                        const text = detail ? `Significant <span style="text-transform:none; letter-spacing:normal;">(${detail})</span>` : 'Statistically Significant';
                         return `<span class="stat-badge-export-sig" style="display:inline-block; background-color:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">✓ ${text}</span>`;
                     });
                     s = s.replace(/\[(?:UNTESTED\s*\/\s*DESCRIPTIVE|DESCRIPTIVE\s*\/\s*UNTESTED|DESCRIPTIVE\s+ONLY|UNTESTED\s+OBSERVATION)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                        const detail = (detail1 || detail2 || '').trim();
-                        const text = detail ? `Descriptive (${escapeHtml(detail)})` : 'Descriptive';
+                        const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                        const text = detail ? `Descriptive <span style="text-transform:none; letter-spacing:normal;">(${detail})</span>` : 'Descriptive';
                         return `<span class="stat-badge-export-untested" style="display:inline-block; background-color:#f8fafc; color:#64748b; border:1px solid #cbd5e1; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin:0 4px; vertical-align:middle;">ℹ ${text}</span>`;
                     });
                     // Replace pills placeholder
@@ -8005,18 +8022,18 @@ ${scopedHtml}
                 let html = marked.parse(content);
                 // Render Visual Status Badges (Statistical Significance Pills)
                 html = html.replace(/\[(?:NOT\s+STATISTICALLY\s+SIGNIFICANT|NOT\s+SIGNIFICANT|NON-SIGNIFICANT|NULL\s+RESULT)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                    const detail = (detail1 || detail2 || '').trim();
-                    const text = detail ? `Not Significant (${escapeHtml(detail)})` : 'Not Significant';
+                    const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                    const text = detail ? `Not Significant <span class="stat-badge-detail">(${detail})</span>` : 'Not Significant';
                     return `<span class="stat-badge stat-badge-not-sig"><span class="stat-badge-icon">⊘</span> ${text}</span>`;
                 });
                 html = html.replace(/\[(?:STATISTICALLY\s+SIGNIFICANT|SIGNIFICANT\s+RESULT|STATISTICALLY\s+PROVEN)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                    const detail = (detail1 || detail2 || '').trim();
-                    const text = detail ? `Significant (${escapeHtml(detail)})` : 'Statistically Significant';
+                    const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                    const text = detail ? `Significant <span class="stat-badge-detail">(${detail})</span>` : 'Statistically Significant';
                     return `<span class="stat-badge stat-badge-sig"><span class="stat-badge-icon">✓</span> ${text}</span>`;
                 });
                 html = html.replace(/\[(?:UNTESTED\s*\/\s*DESCRIPTIVE|DESCRIPTIVE\s*\/\s*UNTESTED|DESCRIPTIVE\s+ONLY|UNTESTED\s+OBSERVATION)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                    const detail = (detail1 || detail2 || '').trim();
-                    const text = detail ? `Descriptive (${escapeHtml(detail)})` : 'Descriptive';
+                    const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                    const text = detail ? `Descriptive <span class="stat-badge-detail">(${detail})</span>` : 'Descriptive';
                     return `<span class="stat-badge stat-badge-untested"><span class="stat-badge-icon">ℹ</span> ${text}</span>`;
                 });
                 // Match coordinate blocks, supporting single, multi-paragraph, and compound citations
