@@ -2883,17 +2883,17 @@ def index_page():
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                 <div class="space-y-1.5">
                                     <div class="flex justify-between items-center">
-                                        <label class="font-semibold text-slate-700 dark:text-slate-300">Preferred Terms / Concepts</label>
+                                        <label for="voicePreferredInput" class="font-semibold text-slate-700 dark:text-slate-300">Preferred Terms / Concepts</label>
                                         <span class="text-[11px] text-slate-400 font-mono" id="voicePrefCount">0/300</span>
                                     </div>
-                                    <input type="text" id="voicePreferredInput" maxlength="300" oninput="updateVoiceFieldCounts()" class="w-full text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. absolute risk reduction, confounding, clinical relevance"/>
+                                    <textarea id="voicePreferredInput" maxlength="300" oninput="updateVoiceFieldCounts()" rows="3" class="w-full min-h-[4.5rem] resize-y text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. absolute risk reduction, confounding, clinical relevance"></textarea>
                                 </div>
                                 <div class="space-y-1.5">
                                     <div class="flex justify-between items-center">
-                                        <label class="font-semibold text-slate-700 dark:text-slate-300">Prohibited Boilerplate</label>
+                                        <label for="voiceProhibitedInput" class="font-semibold text-slate-700 dark:text-slate-300">Prohibited Boilerplate</label>
                                         <span class="text-[11px] text-slate-400 font-mono" id="voiceProhCount">0/300</span>
                                     </div>
-                                    <input type="text" id="voiceProhibitedInput" maxlength="300" oninput="updateVoiceFieldCounts()" class="w-full text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. more research is needed, delve, crucial to note"/>
+                                    <textarea id="voiceProhibitedInput" maxlength="300" oninput="updateVoiceFieldCounts()" rows="3" class="w-full min-h-[4.5rem] resize-y text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. more research is needed, delve, crucial to note"></textarea>
                                 </div>
                             </div>
 
