@@ -2860,7 +2860,7 @@ def index_page():
                                     <label for="voiceTherapeuticLens" class="font-semibold text-slate-700 dark:text-slate-300">Therapeutic Lens / Clinical Orientation</label>
                                     <span class="text-[10px] text-slate-400">Guides commentary perspective</span>
                                 </div>
-                                <select id="voiceTherapeuticLens" onchange="updateVoiceLensDescription()" class="w-full text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer">
+                                <select id="voiceTherapeuticLens" onchange="onVoiceLensChange()" class="w-full text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer">
                                     <option value="integrative">Integrative / Naturopathic / Functional (Default)</option>
                                     <option value="conventional">Conventional Allopathic / Evidence-Based</option>
                                     <option value="methodological">Pure Methodological &amp; Biostatistical Focus</option>
@@ -2876,7 +2876,7 @@ def index_page():
                                     <label class="font-semibold text-slate-700 dark:text-slate-300">Core Clinical Philosophy</label>
                                     <span class="text-[11px] text-slate-400 font-mono" id="voicePhilCount">0/500</span>
                                 </div>
-                                <textarea id="voicePhilosophyInput" maxlength="500" oninput="updateVoiceFieldCounts()" rows="3" class="w-full text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. Prioritize natural therapies and nutritional interventions when safety profiles favor them; focus on absolute risk reductions over relative risk spin."></textarea>
+                                <textarea id="voicePhilosophyInput" maxlength="500" oninput="onVoiceFieldInput()" rows="3" class="w-full text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. Prioritize natural therapies and nutritional interventions when safety profiles favor them; focus on absolute risk reductions over relative risk spin."></textarea>
                             </div>
 
                             <!-- Preferred & Prohibited Phrasing -->
@@ -2886,14 +2886,14 @@ def index_page():
                                         <label for="voicePreferredInput" class="font-semibold text-slate-700 dark:text-slate-300">Preferred Terms / Concepts</label>
                                         <span class="text-[11px] text-slate-400 font-mono" id="voicePrefCount">0/300</span>
                                     </div>
-                                    <textarea id="voicePreferredInput" maxlength="300" oninput="updateVoiceFieldCounts()" rows="3" class="w-full min-h-[4.5rem] resize-y text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. absolute risk reduction, confounding, clinical relevance"></textarea>
+                                    <textarea id="voicePreferredInput" maxlength="300" oninput="onVoiceFieldInput()" rows="3" class="w-full min-h-[4.5rem] resize-y text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. absolute risk reduction, confounding, clinical relevance"></textarea>
                                 </div>
                                 <div class="space-y-1.5">
                                     <div class="flex justify-between items-center">
                                         <label for="voiceProhibitedInput" class="font-semibold text-slate-700 dark:text-slate-300">Prohibited Boilerplate</label>
                                         <span class="text-[11px] text-slate-400 font-mono" id="voiceProhCount">0/300</span>
                                     </div>
-                                    <textarea id="voiceProhibitedInput" maxlength="300" oninput="updateVoiceFieldCounts()" rows="3" class="w-full min-h-[4.5rem] resize-y text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. more research is needed, delve, crucial to note"></textarea>
+                                    <textarea id="voiceProhibitedInput" maxlength="300" oninput="onVoiceFieldInput()" rows="3" class="w-full min-h-[4.5rem] resize-y text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500" placeholder="e.g. more research is needed, delve, crucial to note"></textarea>
                                 </div>
                             </div>
 
@@ -4887,6 +4887,21 @@ def index_page():
 
             function closeSettingsModal() {
                 const m = document.getElementById('settingsModal');
+                const wasOpen = m && !m.classList.contains('hidden');
+                if (wasOpen && typeof captureVoiceFormInputs === 'function') {
+                    captureVoiceFormInputs(true);
+                    if (voiceProfileState && voiceProfileState.local_dirty) {
+                        voiceProfileState.philosophy = (voiceProfileState.philosophy || '').trim();
+                        voiceProfileState.preferred_terms = (voiceProfileState.preferred_terms || '').trim();
+                        voiceProfileState.prohibited_terms = (voiceProfileState.prohibited_terms || '').trim();
+                        try {
+                            localStorage.setItem('fact_voice_profile', JSON.stringify(voiceProfileState));
+                        } catch (e) {}
+                        if (currentUser && fbDb && typeof syncVoiceProfileWithFirestore === 'function') {
+                            syncVoiceProfileWithFirestore(currentUser.uid, true);
+                        }
+                    }
+                }
                 if (m) m.classList.add('hidden');
             }
 
@@ -8022,15 +8037,6 @@ ${scopedHtml}
                 let html = marked.parse(content);
                 // Render Visual Status Badges (Statistical Significance Pills)
                 html = html.replace(/\[(?:NOT\s+STATISTICALLY\s+SIGNIFICANT|NOT\s+SIGNIFICANT|NON-SIGNIFICANT|NULL\s+RESULT)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                    const detail = formatStatBadgeDetail(detail1 || detail2 || '');
-                    const text = detail ? `Not Significant <span class="stat-badge-detail">(${detail})</span>` : 'Not Significant';
-                    return `<span class="stat-badge stat-badge-not-sig"><span class="stat-badge-icon">⊘</span> ${text}</span>`;
-                });
-                html = html.replace(/\[(?:STATISTICALLY\s+SIGNIFICANT|SIGNIFICANT\s+RESULT|STATISTICALLY\s+PROVEN)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
-                    const detail = formatStatBadgeDetail(detail1 || detail2 || '');
-                    const text = detail ? `Significant <span class="stat-badge-detail">(${detail})</span>` : 'Statistically Significant';
-                    return `<span class="stat-badge stat-badge-sig"><span class="stat-badge-icon">✓</span> ${text}</span>`;
-                });
                 html = html.replace(/\[(?:UNTESTED\s*\/\s*DESCRIPTIVE|DESCRIPTIVE\s*\/\s*UNTESTED|DESCRIPTIVE\s+ONLY|UNTESTED\s+OBSERVATION)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
                     const detail = formatStatBadgeDetail(detail1 || detail2 || '');
                     const text = detail ? `Descriptive <span class="stat-badge-detail">(${detail})</span>` : 'Descriptive';
@@ -9735,13 +9741,11 @@ ${scopedHtml}
                             };
                         }
                     }
-                    // If user is Dr. Bier (Master Admin or drb@ga*) and has <= 1 exemplar loaded, seed with Dr. Bier's calibrated profile
+                    // If user is Dr. Bier (Master Admin or drb@ga*) and no local profile exists yet, seed with Dr. Bier's calibrated profile
                     const _uEmail = (currentUser && currentUser.email) ? currentUser.email.toLowerCase() : '';
-                    if (_uEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _uEmail === 'drb@ga' || _uEmail.startsWith('drb@ga.')) {
-                        if (!voiceProfileState.exemplars || voiceProfileState.exemplars.length <= 1) {
-                            voiceProfileState = JSON.parse(JSON.stringify(DR_BIER_CALIBRATED_VOICE));
-                            localStorage.setItem('fact_voice_profile', JSON.stringify(voiceProfileState));
-                        }
+                    if (!raw && (_uEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _uEmail === 'drb@ga' || _uEmail.startsWith('drb@ga.'))) {
+                        voiceProfileState = JSON.parse(JSON.stringify(DR_BIER_CALIBRATED_VOICE));
+                        localStorage.setItem('fact_voice_profile', JSON.stringify(voiceProfileState));
                     }
                 } catch (e) {
                     console.warn("[VoiceProfile] Failed reading local profile:", e);
@@ -9805,6 +9809,51 @@ ${scopedHtml}
                         syncBadge.className = "text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700";
                     }
                 }
+            }
+
+            function captureVoiceFormInputs(markDirty = true) {
+                const lens = document.getElementById('voiceTherapeuticLens');
+                const phil = document.getElementById('voicePhilosophyInput');
+                const pref = document.getElementById('voicePreferredInput');
+                const proh = document.getElementById('voiceProhibitedInput');
+
+                let changed = false;
+                if (lens && lens.value !== (voiceProfileState.therapeutic_lens || 'integrative')) {
+                    voiceProfileState.therapeutic_lens = lens.value;
+                    changed = true;
+                }
+                if (phil && phil.value !== (voiceProfileState.philosophy || '')) {
+                    voiceProfileState.philosophy = phil.value;
+                    changed = true;
+                }
+                if (pref && pref.value !== (voiceProfileState.preferred_terms || '')) {
+                    voiceProfileState.preferred_terms = pref.value;
+                    changed = true;
+                }
+                if (proh && proh.value !== (voiceProfileState.prohibited_terms || '')) {
+                    voiceProfileState.prohibited_terms = proh.value;
+                    changed = true;
+                }
+
+                if (changed && markDirty) {
+                    voiceProfileState.local_dirty = true;
+                    voiceProfileState.updated_at_ms = Date.now();
+                    try {
+                        localStorage.setItem('fact_voice_profile', JSON.stringify(voiceProfileState));
+                    } catch (e) {}
+                    updateVoiceUIElements();
+                }
+                return changed;
+            }
+
+            function onVoiceFieldInput() {
+                updateVoiceFieldCounts();
+                captureVoiceFormInputs(true);
+            }
+
+            function onVoiceLensChange() {
+                updateVoiceLensDescription();
+                captureVoiceFormInputs(true);
             }
 
             function updateVoiceFieldCounts() {
@@ -10126,33 +10175,36 @@ ${scopedHtml}
                 voiceProfileState.updated_at_ms = Date.now();
                 localStorage.setItem('fact_voice_profile', JSON.stringify(voiceProfileState));
 
+                let syncResult = { ok: true };
                 if (currentUser && fbDb) {
-                    await syncVoiceProfileWithFirestore(currentUser.uid, true);
+                    syncResult = await syncVoiceProfileWithFirestore(currentUser.uid, true);
                 } else {
                     updateVoiceUIElements();
                 }
 
-                alert("Voice profile and exemplar library saved successfully!");
+                if (syncResult && !syncResult.ok) {
+                    alert(`Voice profile saved locally, but cloud sync failed (${syncResult.error || 'unknown error'}). It will retry automatically when signed in.`);
+                } else {
+                    alert("Voice profile and exemplar library saved successfully!");
+                }
                 closeSettingsModal();
             }
 
             // Monotonic Revision Counter + Dirty State Machine Synchronization
             async function syncVoiceProfileWithFirestore(uid, forcePush = false) {
-                if (!uid || !fbDb) return;
+                if (!uid || !fbDb) return { ok: false, error: 'Not signed in' };
                 try {
                     const userDocRef = fbDb.collection('users').doc(uid);
                     const docSnap = await userDocRef.get();
                     const userData = docSnap.exists ? docSnap.data() : {};
                     let remote = userData.voice_profile || null;
 
-                    // If user is Dr. Bier (Master Admin or drb@ga*) and exemplars are empty/incomplete, seed with Dr. Bier's calibrated profile
+                    // If user is Dr. Bier (Master Admin or drb@ga*) and has no remote profile yet, seed with Dr. Bier's calibrated profile
                     const _syncEmail = (currentUser && currentUser.email) ? currentUser.email.toLowerCase() : '';
-                    if (_syncEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _syncEmail === 'drb@ga.hnnhllc.com') {
-                        if (!remote || !remote.exemplars || remote.exemplars.filter(e => e.is_active).length <= 1) {
-                            const seededRev = Math.max(1, (voiceProfileState.base_revision || 0) + 1);
-                            remote = { ...JSON.parse(JSON.stringify(DR_BIER_CALIBRATED_VOICE)), revision: seededRev };
-                            await userDocRef.set({ voice_profile: remote }, { merge: true });
-                        }
+                    if (!remote && (_syncEmail === MASTER_ADMIN_EMAIL.toLowerCase() || _syncEmail === 'drb@ga.hnnhllc.com')) {
+                        const seededRev = Math.max(1, (voiceProfileState.base_revision || 0) + 1);
+                        remote = { ...JSON.parse(JSON.stringify(DR_BIER_CALIBRATED_VOICE)), revision: seededRev };
+                        await userDocRef.set({ voice_profile: remote }, { merge: true });
                     }
 
                     const localBaseRev = voiceProfileState.base_revision || 0;
@@ -10236,8 +10288,10 @@ ${scopedHtml}
                         updateVoiceUIElements();
                         console.warn(`[VoiceProfile] Case 3 Concurrent conflict merged into revision ${mergedRev}. Rescued ${rescued.length} local exemplar(s).`);
                     }
+                    return { ok: true };
                 } catch (err) {
                     console.error("[VoiceProfile] Firestore synchronization error:", err);
+                    return { ok: false, error: err && err.message ? err.message : String(err) };
                 }
             }
 
