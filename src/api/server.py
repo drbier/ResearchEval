@@ -2866,7 +2866,7 @@ def index_page():
                                     <option value="methodological">Pure Methodological &amp; Biostatistical Focus</option>
                                 </select>
                                 <p id="voiceTherapeuticLensDesc" class="text-[11px] text-slate-500 dark:text-slate-400">
-                                    Integrative/Naturopathic lens prioritizes biological resilience and whole-body physiology, actively preventing unsolicited conventional drug mandates (e.g. routine statin recommendations).
+                                    Integrative/Naturopathic lens prioritizes biological resilience and whole-body physiology, avoids unsolicited conventional drug mandates, and refers to conventional treatments in the third person rather than "we".
                                 </p>
                             </div>
 
@@ -9625,7 +9625,7 @@ ${scopedHtml}
                 local_dirty: false,
                 updated_at_ms: Date.now(),
                 therapeutic_lens: "integrative",
-                philosophy: "All-cause mortality and hard clinical outcomes trump mechanism. Prioritize biological resilience and non-dogmatic clinical reasoning over surrogate biomarker hype. Always evaluate baseline confounding, healthy user bias, and the placebo arm.",
+                philosophy: "All-cause mortality and hard clinical outcomes trump mechanism. Prioritize biological resilience and non-dogmatic clinical reasoning over surrogate biomarker hype. Always evaluate baseline confounding, healthy user bias, and the placebo arm. Refer to conventional drugs and procedures in the third person (e.g., 'the conventional choice is...') rather than 'we'.",
                 preferred_terms: "confounding by indication, healthy user bias, placebo validation, baseline frailty, absolute risk reduction",
                 prohibited_terms: "more research is needed, delve, it is crucial to note, promising avenue, further studies are required",
                 exemplars: [
@@ -9719,7 +9719,7 @@ ${scopedHtml}
                 } else if (lens.value === 'methodological') {
                     desc.innerText = "Pure Methodological & Biostatistical lens maintains a therapeutically neutral stance focused strictly on study design, bias, statistical power, and endpoint validity.";
                 } else {
-                    desc.innerText = "Integrative/Naturopathic lens prioritizes biological resilience and whole-body physiology, actively preventing unsolicited conventional drug mandates (e.g. routine statin recommendations).";
+                    desc.innerText = "Integrative/Naturopathic lens prioritizes biological resilience and whole-body physiology, avoids unsolicited conventional drug mandates, and refers to conventional treatments in the third person rather than \"we\".";
                 }
             }
 

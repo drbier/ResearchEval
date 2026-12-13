@@ -649,7 +649,10 @@ class PaperSummarizer:
                 lens_text = (
                     "THERAPEUTIC ORIENTATION: Integrative / Naturopathic / Functional Medicine — "
                     "keep a balanced clinical perspective valuing hard patient-important outcomes (survival, QoL) over surrogates, "
-                    "and avoid reflexively mandating conventional pharmaceutical regimens unless justified by hard outcomes."
+                    "avoid reflexively mandating conventional pharmaceutical regimens unless justified by hard outcomes, and "
+                    "NEVER use first-person 'we'/'our' to claim ownership of conventional treatments, procedures, or prescribing habits "
+                    "(e.g., steroid injections, surgeries, routine drugs)—always refer to conventional practices in the third person "
+                    "(e.g., 'it is common in conventional care to...', 'the conventional choice is...', 'standard practice often relies on...')."
                 )
             elif lens in ("conventional", "allopathic"):
                 lens_text = (
@@ -1028,8 +1031,14 @@ class PaperSummarizer:
         if voice_profile and isinstance(voice_profile, dict):
             phil = str(voice_profile.get("philosophy", "")).strip()[:300]
             prohib = str(voice_profile.get("prohibited_terms", "")).strip()[:200]
+            lens = str(voice_profile.get("therapeutic_lens", "integrative")).strip().lower()
             if phil or prohib:
                 voice_note = f"\nPRESERVE CLINICIAN VOICE: Philosophy='{phil}'. Avoid='{prohib}'."
+            if lens in ("integrative", "naturopathic", "functional"):
+                voice_note += (
+                    "\nINTEGRATIVE PERSPECTIVE: Never use first-person 'we'/'our' for conventional treatments or procedures "
+                    "(e.g., steroid injections, surgeries, routine drugs); refer to them in the third person (e.g., 'the conventional choice is...', 'it is common in conventional care to...')."
+                )
         if custom_prompt:
             voice_note += f"\nEDITORIAL FOCUS: {str(custom_prompt).strip()[:400]}"
 

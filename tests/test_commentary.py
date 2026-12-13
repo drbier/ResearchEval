@@ -93,6 +93,33 @@ class TestCommentaryAndQC(unittest.TestCase):
             self.assertIn("mortality was reduced", quoted_claims)
             self.assertEqual(len(discrepancies), 1)
 
+    def test_integrative_lens_third_person_conventional_framing(self):
+        engine = CommentaryAndQCEngine(api_key="mock_key")
+        mock_doc = MagicMock(spec=IndexedDocument)
+        mock_doc.doc_header = "Title: Epidural Steroid Injections for Spinal Stenosis"
+        mock_doc.all_anchors = {
+            "[Abstract, Results]": "No significant difference in pain at 6 weeks."
+        }
+
+        with patch.object(engine, "_invoke_gemini_rest", return_value=("In conventional spine care, steroid injections are common.", "", "gemini-mock")) as mock_invoke:
+            engine.generate_commentary(
+                indexed_doc=mock_doc,
+                appraisal_markdown="No significant benefit [Abstract, Results].",
+                voice_profile={"therapeutic_lens": "integrative"}
+            )
+            sys_inst = mock_invoke.call_args.kwargs["system_instruction"]
+            self.assertIn("CLINICAL IDENTITY & CONVENTIONAL TREATMENT FRAMING", sys_inst)
+            self.assertIn("the conventional choice is", sys_inst)
+
+        with patch.object(engine, "_invoke_gemini_rest", return_value=("Standard guideline care.", "", "gemini-mock")) as mock_invoke:
+            engine.generate_commentary(
+                indexed_doc=mock_doc,
+                appraisal_markdown="No significant benefit [Abstract, Results].",
+                voice_profile={"therapeutic_lens": "conventional"}
+            )
+            sys_inst = mock_invoke.call_args.kwargs["system_instruction"]
+            self.assertNotIn("CLINICAL IDENTITY & CONVENTIONAL TREATMENT FRAMING", sys_inst)
+
 if __name__ == "__main__":
     unittest.main()
 

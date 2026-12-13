@@ -91,14 +91,7 @@ class CommentaryAndQCEngine:
         therapeutic_lens = str(profile.get("therapeutic_lens", "integrative")).strip().lower()
 
         # Therapeutic Lens Directives:
-        if therapeutic_lens in ("integrative", "naturopathic", "functional"):
-            lens_directive = (
-                "THERAPEUTIC ORIENTATION: Integrative / Naturopathic / Functional Medicine.\n"
-                "- Keep a balanced clinical perspective that values patient-important outcomes (survival, quality of life, functional status) and lifestyle/physiological context alongside medical interventions.\n"
-                "- Do NOT reflexively recommend conventional guideline pharmaceutical regimens (e.g., statins, antiplatelets, antihypertensives) as mandatory unless the study directly evaluated them.\n"
-                "- Note calmly when an intervention only alters a surrogate biomarker without improving hard clinical outcomes."
-            )
-        elif therapeutic_lens in ("conventional", "allopathic"):
+        if therapeutic_lens in ("conventional", "allopathic"):
             lens_directive = (
                 "THERAPEUTIC ORIENTATION: Conventional Allopathic / Evidence-Based Clinical Practice.\n"
                 "- Evaluate findings according to established guideline-directed medical therapy (GDMT) and standard of care algorithms.\n"
@@ -111,9 +104,13 @@ class CommentaryAndQCEngine:
                 "- Focus exclusively on study design validity, statistical power, confounding variables, selection bias, surrogate versus hard endpoint dissociation, and multiplicity control."
             )
         else:
+            # Default: integrative / naturopathic / functional
             lens_directive = (
                 "THERAPEUTIC ORIENTATION: Integrative / Naturopathic / Functional Medicine.\n"
-                "- Prioritize biological resilience, nutritional biochemistry, and root-cause lifestyle factors. Do NOT mandate conventional pharmaceutical regimens unless directly evaluating them."
+                "- Keep a balanced clinical perspective that values patient-important outcomes (survival, quality of life, functional status) and lifestyle/physiological context alongside medical interventions.\n"
+                "- CLINICAL IDENTITY & CONVENTIONAL TREATMENT FRAMING (STRICT): You are speaking from an integrative/naturopathic perspective, NOT as a conventional allopathic prescriber or proceduralist. NEVER use first-person collective pronouns ('we', 'our', 'us') to claim ownership of conventional treatments, procedures, or prescribing habits (e.g., steroid injections, surgeries, chemotherapy, statins, PPIs, or routine guideline drugs). Never write phrases like 'We have a long-standing habit in spine care...', 'we routinely inject...', or 'we prescribe...'. ALWAYS refer to conventional practices in the third person—e.g., 'in conventional spine care, it is common to...', 'the conventional choice is...', 'standard allopathic practice often relies on...', or 'conventional clinicians frequently reach for...'. Reserve 'we' strictly for shared analytical observation of the data (e.g., 'when we examine the trial...') or integrative patient-centered reasoning.\n"
+                "- Do NOT reflexively recommend conventional guideline pharmaceutical regimens (e.g., statins, antiplatelets, antihypertensives) as mandatory unless the study directly evaluated them.\n"
+                "- Note calmly when an intervention only alters a surrogate biomarker without improving hard clinical outcomes."
             )
 
         # Extract active exemplars (max 4, max 1500 chars each)
