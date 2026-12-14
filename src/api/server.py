@@ -8037,6 +8037,15 @@ ${scopedHtml}
                 let html = marked.parse(content);
                 // Render Visual Status Badges (Statistical Significance Pills)
                 html = html.replace(/\[(?:NOT\s+STATISTICALLY\s+SIGNIFICANT|NOT\s+SIGNIFICANT|NON-SIGNIFICANT|NULL\s+RESULT)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                    const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                    const text = detail ? `Not Significant <span class="stat-badge-detail">(${detail})</span>` : 'Not Significant';
+                    return `<span class="stat-badge stat-badge-not-sig"><span class="stat-badge-icon">⊘</span> ${text}</span>`;
+                });
+                html = html.replace(/\[(?:STATISTICALLY\s+SIGNIFICANT|SIGNIFICANT\s+RESULT|STATISTICALLY\s+PROVEN)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
+                    const detail = formatStatBadgeDetail(detail1 || detail2 || '');
+                    const text = detail ? `Significant <span class="stat-badge-detail">(${detail})</span>` : 'Statistically Significant';
+                    return `<span class="stat-badge stat-badge-sig"><span class="stat-badge-icon">✓</span> ${text}</span>`;
+                });
                 html = html.replace(/\[(?:UNTESTED\s*\/\s*DESCRIPTIVE|DESCRIPTIVE\s*\/\s*UNTESTED|DESCRIPTIVE\s+ONLY|UNTESTED\s+OBSERVATION)(?:\s*[:,\-–—]\s*([^\]]+)|\s*\(([^\]]+)\))?\]/gi, function(match, detail1, detail2) {
                     const detail = formatStatBadgeDetail(detail1 || detail2 || '');
                     const text = detail ? `Descriptive <span class="stat-badge-detail">(${detail})</span>` : 'Descriptive';
