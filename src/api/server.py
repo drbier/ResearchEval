@@ -30,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 import pymupdf
 from PIL import Image
 
-from src.ingestion.indexer import parse_and_index_pdf, IndexedDocument
+from src.ingestion.indexer import parse_and_index_pdf, IndexedDocument, INDEXER_VERSION
 from src.ingestion.fetcher import PaperFetcher
 from src.appraisal.generator import SynthesisEngine, PRIMARY_MODEL, PRO_REASONING_MODEL, MODEL_HIERARCHY, PROMPT_VERSION
 from src.appraisal.qa import PaperQAEngine
@@ -247,7 +247,7 @@ def get_composite_global_cache_key(canonical_id: str, model_name: str) -> str:
     schema_hash = get_file_hash(schemadb_path)
     triage_hash = get_file_hash(triagedb_path)
     
-    composite_str = f"{clean_id}|{model_hash}|{rules_hash}|{schema_hash}|{triage_hash}|{PROMPT_VERSION}|v3_storage"
+    composite_str = f"{clean_id}|{model_hash}|{rules_hash}|{schema_hash}|{triage_hash}|{PROMPT_VERSION}|{INDEXER_VERSION}|v3_storage"
     return hashlib.sha256(composite_str.encode("utf-8")).hexdigest()
 
 def save_anchors_compressed(anchor_index: Dict[str, Any], is_public_oa: bool, user_uid: str = "anonymous", pdf_hash: str = "") -> str:
@@ -557,9 +557,8 @@ def analyze_fetched_paper(
         result["document_header"] = indexed.doc_header
         
         try:
-            _d = pymupdf.open(file_path)
-            result["total_pages"] = len(_d)
-            _d.close()
+            with pymupdf.open(file_path) as _d:
+                result["total_pages"] = len(_d)
         except Exception:
             result["total_pages"] = max((m["page"] for m in anchor_data.values()), default=1)
         
@@ -877,9 +876,8 @@ def reappraise_with_framework_endpoint(
         result["document_header"] = indexed.doc_header
 
         try:
-            _d = pymupdf.open(file_path)
-            result["total_pages"] = len(_d)
-            _d.close()
+            with pymupdf.open(file_path) as _d:
+                result["total_pages"] = len(_d)
         except Exception:
             result["total_pages"] = max((m["page"] for m in anchor_data.values()), default=1)
 
@@ -970,9 +968,8 @@ async def analyze_paper(
         result["document_header"] = indexed.doc_header
         
         try:
-            _d = pymupdf.open(file_path)
-            result["total_pages"] = len(_d)
-            _d.close()
+            with pymupdf.open(file_path) as _d:
+                result["total_pages"] = len(_d)
         except Exception:
             result["total_pages"] = max((m["page"] for m in anchor_data.values()), default=1)
         
@@ -1349,13 +1346,19 @@ def resolve_anchor(indexed: IndexedDocument, anchor_str: str) -> Optional[Any]:
 
     anchor_clean = urllib.parse.unquote(anchor_str).strip()
 
-    # 1. Exact match
+    # 1. Exact match (with case-insensitive fallback for suffixed/coordinate IDs)
     if anchor_clean in indexed.anchor_metadata:
         return indexed.anchor_metadata[anchor_clean]
 
     # Also test with/without enclosing brackets
-    if not anchor_clean.startswith("[") and f"[{anchor_clean}]" in indexed.anchor_metadata:
-        return indexed.anchor_metadata[f"[{anchor_clean}]"]
+    bracketed = anchor_clean if anchor_clean.startswith("[") else f"[{anchor_clean}]"
+    if bracketed in indexed.anchor_metadata:
+        return indexed.anchor_metadata[bracketed]
+
+    bracketed_lower = bracketed.lower()
+    for k, meta in indexed.anchor_metadata.items():
+        if k.lower() == bracketed_lower:
+            return meta
 
     # 2. Extract first section and first paragraph reference
     para_match = re.search(r'\[?\s*([A-Za-z\s&]+?)\s*,\s*Para\s+(\d+)', anchor_clean, re.IGNORECASE)
@@ -1376,21 +1379,40 @@ def resolve_anchor(indexed: IndexedDocument, anchor_str: str) -> Optional[Any]:
             if meta.item_type == 'para' and meta.index == p_num:
                 return meta
 
-    # 3. Table, Figure, or Box matching: '[Results, Table 1]', '[Results, TableNote 2]', '[Discussion, Fig 2]', '[Methods, Box 1]'
-    tbl_fig_match = re.search(r'\[?\s*([A-Za-z\s&]+?)\s*,\s*(Table(?:Note)?|Fig(?:Legend)?|Box)\s*(\d+)', anchor_clean, re.IGNORECASE)
+    # 3. Table, Figure, or Box matching: '[Results, Table 1]', '[Results, Table 1_2]', '[Results, Table p4_120_2]', '[Results, TableNote 2]', '[Discussion, Fig 2]', '[Methods, Box 1]'
+    tbl_fig_match = re.search(
+        r'\[?\s*([A-Za-z\s&]+?)\s*,\s*(Table(?:Note)?|Fig(?:Legend)?|Box|Meta)\s+((?:p\d+_\d+|\d+[A-Za-z]?|[IVXLCDM]+)(?:_\d+)?)',
+        anchor_clean,
+        re.IGNORECASE
+    )
     if tbl_fig_match:
         section = tbl_fig_match.group(1).strip()
         raw_type = tbl_fig_match.group(2)
-        item_type = raw_type[0].upper() + raw_type[1:]
-        num = int(tbl_fig_match.group(3))
+        type_norm_map = {
+            "table": "Table",
+            "tablenote": "TableNote",
+            "fig": "Fig",
+            "figlegend": "FigLegend",
+            "box": "Box",
+            "meta": "Meta",
+        }
+        item_type = type_norm_map.get(raw_type.lower(), raw_type[0].upper() + raw_type[1:])
+        id_token = tbl_fig_match.group(3)
 
-        canonical = f"[{section}, {item_type} {num}]"
+        canonical = f"[{section}, {item_type} {id_token}]"
         if canonical in indexed.anchor_metadata:
             return indexed.anchor_metadata[canonical]
-
+        canonical_lower = canonical.lower()
         for k, meta in indexed.anchor_metadata.items():
-            if (meta.item_type or "").lower() == item_type.lower() and meta.index == num:
+            if k.lower() == canonical_lower:
                 return meta
+
+        # If unsuffixed numeric index, fall back to item_type + index match
+        if id_token.isdigit():
+            num = int(id_token)
+            for k, meta in indexed.anchor_metadata.items():
+                if (meta.item_type or "").lower() == item_type.lower() and meta.index == num:
+                    return meta
 
     # 4. Structured abstract subsection matching (e.g. '[Abstract, Results]', '[Abs, Results]')
     abs_sub_match = re.search(r'\[?\s*(?:Abstract|Abs)\s*,\s*(Objective|Aims?|Methods?|Results?|Conclusions?)\b', anchor_clean, re.IGNORECASE)
@@ -1431,52 +1453,50 @@ def view_anchor_image(
     if not meta:
         raise HTTPException(status_code=404, detail=f"Anchor {anchor_clean} not found.")
         
-    doc = pymupdf.open(file_path)
-    page_idx = max(0, min(len(doc) - 1, meta.page_number - 1))
-    page = doc[page_idx]
-    
-    # Highlight on current page
-    if meta.bbox and len(meta.bbox) == 4:
-        rect = pymupdf.Rect(meta.bbox[0], meta.bbox[1], meta.bbox[2], meta.bbox[3])
-        annot = page.add_highlight_annot(rect)
-        annot.set_colors(stroke=(1.0, 0.85, 0.0))  # Vivid golden amber highlight
-        annot.update()
+    with pymupdf.open(file_path) as doc:
+        page_idx = max(0, min(len(doc) - 1, meta.page_number - 1))
+        page = doc[page_idx]
         
-    pix1 = page.get_pixmap(dpi=150)
-    img1 = Image.open(io.BytesIO(pix1.tobytes("png")))
-    
-    # Check if this paragraph overflows to next page OR if user should see the adjacent page for context
-    overflow_p = meta.overflow_page
-    next_page_idx = page_idx + 1 if (overflow_p or page_idx + 1 < len(doc)) else None
-    
-    if next_page_idx is not None and next_page_idx < len(doc):
-        page_next = doc[next_page_idx]
-        if meta.overflow_bbox and len(meta.overflow_bbox) == 4:
-            rect2 = pymupdf.Rect(meta.overflow_bbox[0], meta.overflow_bbox[1], meta.overflow_bbox[2], meta.overflow_bbox[3])
-            annot2 = page_next.add_highlight_annot(rect2)
-            annot2.set_colors(stroke=(1.0, 0.85, 0.0))
-            annot2.update()
+        # Highlight on current page
+        if meta.bbox and len(meta.bbox) == 4:
+            rect = pymupdf.Rect(meta.bbox[0], meta.bbox[1], meta.bbox[2], meta.bbox[3])
+            annot = page.add_highlight_annot(rect)
+            annot.set_colors(stroke=(1.0, 0.85, 0.0))  # Vivid golden amber highlight
+            annot.update()
             
-        pix2 = page_next.get_pixmap(dpi=150)
-        img2 = Image.open(io.BytesIO(pix2.tobytes("png")))
+        pix1 = page.get_pixmap(dpi=150)
+        img1 = Image.open(io.BytesIO(pix1.tobytes("png")))
         
-        # Stitch pages vertically with a clean divider
-        divider_h = 16
-        stitched_w = max(img1.width, img2.width)
-        stitched_h = img1.height + img2.height + divider_h
-        stitched = Image.new("RGB", (stitched_w, stitched_h), (226, 232, 240)) # slate-200 divider
-        stitched.paste(img1, (0, 0))
-        stitched.paste(img2, (0, img1.height + divider_h))
+        # Check if this paragraph overflows to next page OR if user should see the adjacent page for context
+        overflow_p = meta.overflow_page
+        next_page_idx = page_idx + 1 if (overflow_p or page_idx + 1 < len(doc)) else None
         
-        buf = io.BytesIO()
-        stitched.save(buf, format="PNG")
-        doc.close()
-        return Response(content=buf.getvalue(), media_type="image/png")
-    else:
-        buf = io.BytesIO()
-        img1.save(buf, format="PNG")
-        doc.close()
-        return Response(content=buf.getvalue(), media_type="image/png")
+        if next_page_idx is not None and next_page_idx < len(doc):
+            page_next = doc[next_page_idx]
+            if meta.overflow_bbox and len(meta.overflow_bbox) == 4:
+                rect2 = pymupdf.Rect(meta.overflow_bbox[0], meta.overflow_bbox[1], meta.overflow_bbox[2], meta.overflow_bbox[3])
+                annot2 = page_next.add_highlight_annot(rect2)
+                annot2.set_colors(stroke=(1.0, 0.85, 0.0))
+                annot2.update()
+                
+            pix2 = page_next.get_pixmap(dpi=150)
+            img2 = Image.open(io.BytesIO(pix2.tobytes("png")))
+            
+            # Stitch pages vertically with a clean divider
+            divider_h = 16
+            stitched_w = max(img1.width, img2.width)
+            stitched_h = img1.height + img2.height + divider_h
+            stitched = Image.new("RGB", (stitched_w, stitched_h), (226, 232, 240)) # slate-200 divider
+            stitched.paste(img1, (0, 0))
+            stitched.paste(img2, (0, img1.height + divider_h))
+            
+            buf = io.BytesIO()
+            stitched.save(buf, format="PNG")
+            return Response(content=buf.getvalue(), media_type="image/png")
+        else:
+            buf = io.BytesIO()
+            img1.save(buf, format="PNG")
+            return Response(content=buf.getvalue(), media_type="image/png")
 
 
 @app.get("/view-pdf-page")
@@ -1499,13 +1519,11 @@ def view_pdf_page(filename: str = Query(...), page: int = Query(1, ge=1)):
                 print(f"[ViewerRefetch] Failed to auto-refetch {refetch_id}: {e}")
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="Source PDF file not found.")
-    doc = pymupdf.open(file_path)
-    if page < 1 or page > len(doc):
-        doc.close()
-        raise HTTPException(status_code=400, detail=f"Page {page} out of bounds (1..{len(doc)})")
-    pix = doc[page - 1].get_pixmap(dpi=150)
-    buf = io.BytesIO(pix.tobytes("png"))
-    doc.close()
+    with pymupdf.open(file_path) as doc:
+        if page < 1 or page > len(doc):
+            raise HTTPException(status_code=400, detail=f"Page {page} out of bounds (1..{len(doc)})")
+        pix = doc[page - 1].get_pixmap(dpi=150)
+        buf = io.BytesIO(pix.tobytes("png"))
     return Response(content=buf.getvalue(), media_type="image/png")
 
 
@@ -1515,16 +1533,15 @@ def get_pdf_manifest(filename: str = Query(...)):
     file_path = os.path.join(UPLOAD_DIR, filename)
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="Source PDF file not found.")
-    doc = pymupdf.open(file_path)
-    pages = []
-    for i, p in enumerate(doc):
-        pages.append({
-            "page": i + 1,
-            "width": float(p.rect.width),
-            "height": float(p.rect.height)
-        })
-    total = len(doc)
-    doc.close()
+    with pymupdf.open(file_path) as doc:
+        pages = []
+        for i, p in enumerate(doc):
+            pages.append({
+                "page": i + 1,
+                "width": float(p.rect.width),
+                "height": float(p.rect.height)
+            })
+        total = len(doc)
     return {"filename": filename, "total_pages": total, "pages": pages}
 
 
@@ -1536,10 +1553,9 @@ async def init_pdf_viewer(file: UploadFile = File(...)):
     file_path = os.path.join(UPLOAD_DIR, file.filename)
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
-    doc = pymupdf.open(file_path)
-    pages = [{"page": i + 1, "width": float(p.rect.width), "height": float(p.rect.height)} for i, p in enumerate(doc)]
-    total = len(doc)
-    doc.close()
+    with pymupdf.open(file_path) as doc:
+        pages = [{"page": i + 1, "width": float(p.rect.width), "height": float(p.rect.height)} for i, p in enumerate(doc)]
+        total = len(doc)
     return {"filename": file.filename, "total_pages": total, "pages": pages}
 
 
@@ -1563,56 +1579,54 @@ def view_anchor_crop(
     if not meta:
         raise HTTPException(status_code=404, detail=f"Anchor {anchor_clean} not found.")
         
-    doc = pymupdf.open(file_path)
-    page_idx = max(0, min(len(doc) - 1, meta.page_number - 1))
-    page = doc[page_idx]
-    
-    crops = []
-    
-    if meta.bbox and len(meta.bbox) == 4:
-        rect = pymupdf.Rect(meta.bbox[0], meta.bbox[1], meta.bbox[2], meta.bbox[3])
-        annot = page.add_highlight_annot(rect)
-        annot.set_colors(stroke=(1.0, 0.9, 0.2))
-        annot.update()
+    with pymupdf.open(file_path) as doc:
+        page_idx = max(0, min(len(doc) - 1, meta.page_number - 1))
+        page = doc[page_idx]
         
-        # Enforce sensible minimum height (at least 75 pt) and horizontal width for readable crops
-        raw_h = rect.height
-        raw_w = rect.width
-        v_pad = max(18.0, (75.0 - raw_h) / 2.0 if raw_h < 75.0 else 18.0)
-        h_pad = 20.0
+        crops = []
         
-        crop_rect = pymupdf.Rect(
-            max(0, rect.x0 - h_pad),
-            max(0, rect.y0 - v_pad),
-            min(page.rect.width, rect.x1 + h_pad),
-            min(page.rect.height, rect.y1 + v_pad)
-        )
-        pix1 = page.get_pixmap(clip=crop_rect, dpi=250)
-        crops.append(Image.open(io.BytesIO(pix1.tobytes("png"))))
-        
-    # If it overflowed onto next page, crop the continuation block too!
-    if meta.overflow_page and meta.overflow_bbox and len(meta.overflow_bbox) == 4:
-        p_next_idx = meta.overflow_page - 1
-        if p_next_idx < len(doc):
-            p_next = doc[p_next_idx]
-            rect2 = pymupdf.Rect(meta.overflow_bbox[0], meta.overflow_bbox[1], meta.overflow_bbox[2], meta.overflow_bbox[3])
-            annot2 = p_next.add_highlight_annot(rect2)
-            annot2.set_colors(stroke=(1.0, 0.9, 0.2))
-            annot2.update()
-            crop_rect2 = pymupdf.Rect(
-                max(0, rect2.x0 - 16),
-                max(0, rect2.y0 - 10),
-                min(p_next.rect.width, rect2.x1 + 16),
-                min(p_next.rect.height, rect2.y1 + 10)
-            )
-            pix2 = p_next.get_pixmap(clip=crop_rect2, dpi=300)
-            crops.append(Image.open(io.BytesIO(pix2.tobytes("png"))))
+        if meta.bbox and len(meta.bbox) == 4:
+            rect = pymupdf.Rect(meta.bbox[0], meta.bbox[1], meta.bbox[2], meta.bbox[3])
+            annot = page.add_highlight_annot(rect)
+            annot.set_colors(stroke=(1.0, 0.9, 0.2))
+            annot.update()
             
-    doc.close()
-    
-    if not crops:
-        pix = page.get_pixmap(dpi=200)
-        return Response(content=pix.tobytes("png"), media_type="image/png")
+            # Enforce sensible minimum height (at least 75 pt) and horizontal width for readable crops
+            raw_h = rect.height
+            raw_w = rect.width
+            v_pad = max(18.0, (75.0 - raw_h) / 2.0 if raw_h < 75.0 else 18.0)
+            h_pad = 20.0
+            
+            crop_rect = pymupdf.Rect(
+                max(0, rect.x0 - h_pad),
+                max(0, rect.y0 - v_pad),
+                min(page.rect.width, rect.x1 + h_pad),
+                min(page.rect.height, rect.y1 + v_pad)
+            )
+            pix1 = page.get_pixmap(clip=crop_rect, dpi=250)
+            crops.append(Image.open(io.BytesIO(pix1.tobytes("png"))))
+            
+        # If it overflowed onto next page, crop the continuation block too!
+        if meta.overflow_page and meta.overflow_bbox and len(meta.overflow_bbox) == 4:
+            p_next_idx = meta.overflow_page - 1
+            if p_next_idx < len(doc):
+                p_next = doc[p_next_idx]
+                rect2 = pymupdf.Rect(meta.overflow_bbox[0], meta.overflow_bbox[1], meta.overflow_bbox[2], meta.overflow_bbox[3])
+                annot2 = p_next.add_highlight_annot(rect2)
+                annot2.set_colors(stroke=(1.0, 0.9, 0.2))
+                annot2.update()
+                crop_rect2 = pymupdf.Rect(
+                    max(0, rect2.x0 - 16),
+                    max(0, rect2.y0 - 10),
+                    min(p_next.rect.width, rect2.x1 + 16),
+                    min(p_next.rect.height, rect2.y1 + 10)
+                )
+                pix2 = p_next.get_pixmap(clip=crop_rect2, dpi=300)
+                crops.append(Image.open(io.BytesIO(pix2.tobytes("png"))))
+                
+        if not crops:
+            pix = page.get_pixmap(dpi=200)
+            return Response(content=pix.tobytes("png"), media_type="image/png")
         
     if len(crops) == 1:
         buf = io.BytesIO()
@@ -6972,7 +6986,7 @@ ${scopedHtml}
             function renderCoordinatePillsInText(rawText) {
                 if (!rawText) return '';
                 let escaped = escapeHtml(rawText);
-                const bracketCoordRegex = /\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box|p\d+)\b[^\]]*?)\]/gi;
+                const bracketCoordRegex = /\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Disclosures?|Discl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box|p\d+)\b[^\]]*?)\]/gi;
                 return escaped.replace(bracketCoordRegex, function(fullMatch, inner) {
                     const trimmed = inner.trim();
                     const rawAnchorId = `[${trimmed}]`;
@@ -7511,6 +7525,7 @@ ${escapeHtml(thought)}
                 text = text.replace(/^(?:Results?|Findings?|Efficacy|Safety)\b/i, 'Res');
                 text = text.replace(/^Discussion\b/i, 'Disc');
                 text = text.replace(/^(?:Conclusions?|Conclusion\s+and\s+Relevance)\b/i, 'Concl');
+                text = text.replace(/^Disclosures?\b/i, 'Discl');
                 text = text.replace(/^(?:Supplementary(?:\s+Material|\s+Appendix)?|Appendix)\b/i, 'Supp');
                 text = text.replace(/\bPara\s*(\d+)/gi, 'p$1');
                 return '[' + text + ']';
@@ -7525,6 +7540,7 @@ ${escapeHtml(thought)}
                 s = s.replace(/^Res\b/i, 'Results');
                 s = s.replace(/^Disc\b/i, 'Discussion');
                 s = s.replace(/^Concl\b/i, 'Conclusions');
+                s = s.replace(/^Discl\b/i, 'Disclosures');
                 s = s.replace(/^Supp\b/i, 'Appendix');
                 s = s.replace(/\bp(\d+)\b/gi, 'Para $1');
                 return '[' + s + ']';
@@ -7584,9 +7600,9 @@ ${escapeHtml(thought)}
                 text = linkifyMarkdownDoi(text);
 
                 // Group consecutive coordinate anchor brackets so they export neatly demarcated as [Abs, p38; Abs, p39; Abs, p41]
-                const consecutiveCoordGroupRegex = /(\[\s*[^[\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Results?|Res|Disc(?:ussion)?|Concl(?:usions?)?|Conc|Para(?:graph)?|Table(?:Note)?|Fig(?:Legend)?|Box|p\d+)\b[^\]]*?\](?:\s*\[\s*[^[\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Results?|Res|Disc(?:ussion)?|Concl(?:usions?)?|Conc|Para(?:graph)?|Table(?:Note)?|Fig(?:Legend)?|Box|p\d+)\b[^\]]*?\])*)/gi;
+                const consecutiveCoordGroupRegex = /(\[\s*[^[\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Results?|Res|Disc(?:ussion)?|Concl(?:usions?)?|Conc|Disclosures?|Discl|Para(?:graph)?|Table(?:Note)?|Fig(?:Legend)?|Box|p\d+)\b[^\]]*?\](?:\s*\[\s*[^[\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Results?|Res|Disc(?:ussion)?|Concl(?:usions?)?|Conc|Disclosures?|Discl|Para(?:graph)?|Table(?:Note)?|Fig(?:Legend)?|Box|p\d+)\b[^\]]*?\])*)/gi;
                 text = text.replace(consecutiveCoordGroupRegex, function(fullMatch) {
-                    const singleBracketRe = /\[\s*([^[\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Results?|Res|Disc(?:ussion)?|Concl(?:usions?)?|Conc|Para(?:graph)?|Table(?:Note)?|Fig(?:Legend)?|Box|p\d+)\b[^\]]*?)\s*\]/gi;
+                    const singleBracketRe = /\[\s*([^[\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Results?|Res|Disc(?:ussion)?|Concl(?:usions?)?|Conc|Disclosures?|Discl|Para(?:graph)?|Table(?:Note)?|Fig(?:Legend)?|Box|p\d+)\b[^\]]*?)\s*\]/gi;
                     const items = [];
                     let match;
                     while ((match = singleBracketRe.exec(fullMatch)) !== null) {
@@ -7726,7 +7742,7 @@ ${escapeHtml(thought)}
                     let cleaned = md.replace(/\s*\{R_[A-Z0-9_]+\}/g, '').replace(/\s*\[R_[A-Z0-9_]+\]/g, '');
                     cleaned = cleaned.replace(/(\[[^\]]*?\b)Paragraphs?\b/gi, '$1Para');
 
-                    const bracketCoordRegex = /\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box|p\d+)\b[^\]]*?)\]/gi;
+                    const bracketCoordRegex = /\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Disclosures?|Discl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box|p\d+)\b[^\]]*?)\]/gi;
                     cleaned = cleaned.replace(bracketCoordRegex, function(fullMatch, inner) {
                         const cleanText = formatAnchorDisplay(inner.trim());
                         return `###FACT_PILL_START###${escapeHtml(cleanText)}###FACT_PILL_END###`;
@@ -8053,7 +8069,7 @@ ${scopedHtml}
                 });
                 // Match coordinate blocks, supporting single, multi-paragraph, and compound citations
                 // Expanded to include Doc_Header, Header, Abstract, Intro, Methods, Results, Disc, Concl, Para, Table, Fig, Box, p\d+
-                const bracketCoordRegex = /\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box|p\d+)\b[^\]]*?)\]/gi;
+                const bracketCoordRegex = /\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Disclosures?|Discl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box|p\d+)\b[^\]]*?)\]/gi;
                 html = html.replace(bracketCoordRegex, function(fullMatch, inner) {
                     const trimmed = inner.trim();
                     if (trimmed.toLowerCase() === 'doc_header' || trimmed.toLowerCase() === 'header') {
@@ -9510,6 +9526,9 @@ ${scopedHtml}
                         'conclusion': [/^\[conclusion/i],
                         'conclusions': [/^\[conclusion/i],
                         'concl': [/^\[conclusion/i],
+                        'disclosures': [/^\[disclosures/i],
+                        'disclosure': [/^\[disclosures/i],
+                        'discl': [/^\[disclosures/i],
                         'header': [/^\[doc_header\]$/i],
                         'doc_header': [/^\[doc_header\]$/i]
                     };

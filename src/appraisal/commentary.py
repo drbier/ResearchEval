@@ -131,7 +131,7 @@ class CommentaryAndQCEngine:
         exemplars_formatted = "\n\n".join(exemplar_blocks) if exemplar_blocks else "No past exemplars provided. Use standard assertive clinical peer commentary."
 
         # Prune context: Extract only cited anchors from the appraisal
-        bracket_pattern = r'\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box)\b[^\]]*?)\]'
+        bracket_pattern = r'\[([^\]]*?\b(?:Doc_Header|Header|Abstract|Abs|Intro(?:duction)?|Methods?|Meth|Patients?\s+and\s+Methods?|Materials?\s+and\s+Methods?|Results?|Res|Findings?|Discussion|Disc|Conclusions?|Concl|Disclosures?|Discl|Appendix|Supp(?:lementary)?|Para(?:graph)?|Table(?:Note)?|Fig(?:ure)?(?:Legend)?|Box)\b[^\]]*?)\]'
         cited_matches = re.findall(bracket_pattern, appraisal_markdown, re.IGNORECASE)
         
         pruned_anchors: Dict[str, str] = {}
@@ -298,6 +298,7 @@ Draft an editorial commentary in the clinician's authentic voice, applying their
             "res": "results", "result": "results", "results": "results",
             "disc": "discussion", "discussion": "discussion",
             "concl": "conclusions", "conclusion": "conclusions", "conclusions": "conclusions",
+            "discl": "disclosures", "disclosure": "disclosures", "disclosures": "disclosures",
             "supp": "appendix", "appendix": "appendix"
         }
 

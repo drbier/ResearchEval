@@ -6,6 +6,7 @@ from typing import List, Dict, Any, Tuple, Optional
 from pydantic import BaseModel
 
 MATH_OPERATORS = set("+-*/=<>≤≥±%~^≠≈#&|°")
+INDEXER_VERSION = "v2_pdf_fixes"
 
 def compute_numeric_symbol_density(text: str) -> float:
     if not text:
@@ -83,7 +84,7 @@ METADATA_CONTENT_REGEX = re.compile(
 
 EXPLICIT_METADATA_HEADER_REGEX = re.compile(
     r'^(?:Correspondence:?|Correspondence\s+to:?|Cite\s+this\s+as:?|Keywords:?|\*Corresponding\s+author:?|'
-    r'Open\s+Access\.\s+[©\u00a9]|Copyright\s+[©\u00a9]|Author\s+contributions:?|Competing\s+interests:?)',
+    r'Open\s+Access\.\s+[©\u00a9]|Copyright\s+[©\u00a9])',
     re.IGNORECASE
 )
 
@@ -94,11 +95,13 @@ RUN_IN_DISCUSSION_REGEX = re.compile(
 )
 
 DISCLOSURE_BANNER_REGEX = re.compile(
-    r'\b(?:Authors?[\'’]?\s+Disclosures?|Disclosure\s+information\s+provided\s+by\s+authors|'
-    r'Conflicts?\s+of\s+interest\s+disclosures?|Financial\s+[Dd]isclosures?|'
-    r'Author\s+contributions?|Data\s+sharing\s+statement|'
-    r'Role\s+of\s+the\s+(?:Sponsors?|Funders?)|Additional\s+Contributions?|'
-    r'Disclaimer|Funding/Support)\b',
+    r'^(?:Authors?[\'’]?\s+Disclosures?|Disclosure\s+information\s+provided\s+by\s+authors|'
+    r'Conflicts?\s+of\s+interest(?:\s+disclosures?)?|Competing\s+interests?|'
+    r'Declaration\s+of\s+(?:competing\s+)?interests?|Financial\s+[Dd]isclosures?|'
+    r'Author\s+contributions?|Data\s+(?:sharing|availability)(?:\s+statement)?|'
+    r'Role\s+of\s+the\s+(?:Sponsors?|Funders?|Funding\s+Source)|'
+    r'Funding\s*/\s*Support|Funding\s+Sources?|Sources?\s+of\s+Funding|'
+    r'Funding|Disclaimer|Acknowledg(?:e)?ments?)(?:\s*[:\.\-\u2013\u2014]|\s*$)',
     re.IGNORECASE
 )
 
@@ -170,8 +173,11 @@ def detect_section_header(line: str, current_section: Optional[str] = None, page
     stripped = re.sub(r'^(?:(?:section|part|sec)\.?\s*)?(?:[0-9]+(?:\.[0-9]+)*|[IVXLCDM]+)[\.\s\-:\)]+\s*', '', clean_line, flags=re.IGNORECASE).strip()
     upper = stripped.upper()
 
-    # Constraint 2: On Page 1, 'INTERPRETATION' is part of structured abstracts (e.g. The Lancet), not body Discussion
-    if page_num == 1 and upper in ('INTERPRETATION', 'INTERPRETATIONS'):
+    # Constraint 2: On Page 1, 'INTERPRETATION' and 'FUNDING' are part of structured abstracts (e.g. The Lancet), not body sections
+    if page_num == 1 and (
+        upper in ('INTERPRETATION', 'INTERPRETATIONS', 'FUNDING')
+        or upper.startswith(('FUNDING:', 'FUNDING ', 'FUNDING.', 'FUNDING -'))
+    ):
         return None
     
     section_map = {
@@ -202,13 +208,38 @@ def detect_section_header(line: str, current_section: Optional[str] = None, page
         'MAIN FINDINGS': 'Discussion',
         'CONCLUSIONS': 'Conclusions',
         'CONCLUSION': 'Conclusions',
-        'DECLARATIONS': 'References',
-        'CONFLICT OF INTEREST': 'References',
-        'CONFLICTS OF INTEREST': 'References',
-        'COMPETING INTERESTS': 'References',
-        'ACKNOWLEDGEMENTS': 'References',
-        'ACKNOWLEDGMENT': 'References',
-        'ACKNOWLEDGMENTS': 'References',
+        'DECLARATIONS': 'Disclosures',
+        'DISCLOSURE': 'Disclosures',
+        'DISCLOSURES': 'Disclosures',
+        'AUTHOR DISCLOSURES': 'Disclosures',
+        'AUTHORS DISCLOSURES': 'Disclosures',
+        'FINANCIAL DISCLOSURE': 'Disclosures',
+        'FINANCIAL DISCLOSURES': 'Disclosures',
+        'CONFLICT OF INTEREST': 'Disclosures',
+        'CONFLICTS OF INTEREST': 'Disclosures',
+        'CONFLICT OF INTEREST DISCLOSURES': 'Disclosures',
+        'CONFLICTS OF INTEREST DISCLOSURES': 'Disclosures',
+        'COMPETING INTEREST': 'Disclosures',
+        'COMPETING INTERESTS': 'Disclosures',
+        'DECLARATION OF INTERESTS': 'Disclosures',
+        'DECLARATION OF COMPETING INTEREST': 'Disclosures',
+        'FUNDING': 'Disclosures',
+        'FUNDING/SUPPORT': 'Disclosures',
+        'FUNDING SOURCES': 'Disclosures',
+        'SOURCES OF FUNDING': 'Disclosures',
+        'FINANCIAL SUPPORT': 'Disclosures',
+        'ROLE OF THE FUNDER': 'Disclosures',
+        'ROLE OF THE FUNDERS': 'Disclosures',
+        'ROLE OF THE SPONSOR': 'Disclosures',
+        'ROLE OF THE SPONSORS': 'Disclosures',
+        'ROLE OF THE FUNDING SOURCE': 'Disclosures',
+        'AUTHOR CONTRIBUTIONS': 'Disclosures',
+        'DATA SHARING': 'Disclosures',
+        'DATA SHARING STATEMENT': 'Disclosures',
+        'DATA AVAILABILITY': 'Disclosures',
+        'ACKNOWLEDGEMENTS': 'Disclosures',
+        'ACKNOWLEDGMENT': 'Disclosures',
+        'ACKNOWLEDGMENTS': 'Disclosures',
         'REFERENCES': 'References',
         'LITERATURE CITED': 'References',
         'BIBLIOGRAPHY': 'References',
@@ -220,7 +251,7 @@ def detect_section_header(line: str, current_section: Optional[str] = None, page
     
     if current_section == 'Abstract':
         is_numbered = bool(re.match(r'^(?:[0-9]+|[IVXLCDM]+)[\.\s\-:\)]+', clean_line))
-        has_colon_content = bool(re.search(r'^(?:Methods|Results|Conclusion|Background|Objective|Context)\s*:\s*\S', clean_line, re.IGNORECASE))
+        has_colon_content = bool(re.search(r'^(?:Methods|Results|Conclusion|Background|Objective|Context|Funding)\s*:\s*\S', clean_line, re.IGNORECASE))
         
         if is_numbered:
             for k in section_map:
@@ -412,10 +443,6 @@ def is_non_prose_metadata_block(b: Tuple[float, float, float, float], page, text
         or re.search(r'https?://(?:dx\.)?doi\.org/|Downloaded\s+from\s+[a-z0-9\.\-]+', clean_t, re.IGNORECASE)
         or re.search(r'^[0-9\s\.\(\)\-\u2013/:]*doi:10\.\d{4,9}/[^\n]*$', clean_t, re.IGNORECASE)
     ):
-        return True
-
-    # Condition E: Author disclosures and end-matter banners
-    if DISCLOSURE_BANNER_REGEX.search(clean_t):
         return True
 
     return False
@@ -1179,14 +1206,14 @@ def decompose_page_into_blocks(page, textpage=None, page_num: int = 1) -> List[A
         
     return result_blocks
 
-def order_page_blocks(raw_blocks, page) -> List[Any]:
+def order_page_blocks(raw_blocks, page, page_num: int = 1) -> List[Any]:
     """Sort blocks into true column-based reading order while filtering out junk margin blocks."""
     clean_blocks = []
     for b in raw_blocks:
         t = b[4].strip()
         if not t:
             continue
-        if is_junk_block(b, page, t) and not is_non_prose_metadata_block(b, page, t, 1):
+        if is_junk_block(b, page, t) and not is_non_prose_metadata_block(b, page, t, page_num):
             continue
         clean_blocks.append((b, t))
         
@@ -1196,18 +1223,62 @@ def _ocr_page_worker(args: Tuple[int, str, str]) -> Tuple[int, str, List[Tuple[f
     """Independent worker function for parallel OCR and block decomposition without Leptonica thread collision."""
     page_idx, pdf_path, tessdata_dir = args
     page_num = page_idx + 1
-    doc = pymupdf.open(pdf_path)
-    page = doc[page_idx]
-    try:
-        tp = page.get_textpage_ocr(tessdata=tessdata_dir, dpi=130, full=True)
-        page_text = tp.extractText()
-        raw_blocks = decompose_page_into_blocks(page, textpage=tp, page_num=page_num)
-    except Exception as e:
-        page_text = page.get_text("text")
-        raw_blocks = decompose_page_into_blocks(page, page_num=page_num)
-    finally:
-        doc.close()
+    with pymupdf.open(pdf_path) as doc:
+        page = doc[page_idx]
+        try:
+            tp = page.get_textpage_ocr(tessdata=tessdata_dir, dpi=130, full=True)
+            page_text = tp.extractText()
+            raw_blocks = decompose_page_into_blocks(page, textpage=tp, page_num=page_num)
+        except Exception as e:
+            page_text = page.get_text("text")
+            raw_blocks = decompose_page_into_blocks(page, page_num=page_num)
     return page_idx, page_text, raw_blocks
+
+def _dedupe_anchor_id(base_id: str, existing: Dict[str, Any]) -> str:
+    """Return base_id if unique, else insert collision suffix (_2, _3, ...) immediately before closing ']'."""
+    if base_id not in existing:
+        return base_id
+    stem = base_id[:-1] if base_id.endswith("]") else base_id
+    closing = "]" if base_id.endswith("]") else ""
+    suffix = 2
+    while f"{stem}_{suffix}{closing}" in existing:
+        suffix += 1
+    return f"{stem}_{suffix}{closing}"
+
+def _append_table_continuation(
+    indexed_doc: IndexedDocument,
+    anchor_id: str,
+    block_text: str,
+    b: Tuple[Any, ...],
+    page_num: int
+) -> None:
+    """
+    Append table continuation text to both all_anchors and anchor_metadata.text while
+    bounding geometry to the originating page (bbox) and immediate next page (overflow_bbox).
+    """
+    t_meta = indexed_doc.anchor_metadata.get(anchor_id)
+    if not t_meta:
+        return
+    merged_text = (indexed_doc.all_anchors.get(anchor_id, "") + "\n" + block_text).strip()
+    indexed_doc.all_anchors[anchor_id] = merged_text
+    t_meta.text = merged_text
+
+    bx0, by0, bx1, by1 = float(b[0]), float(b[1]), float(b[2]), float(b[3])
+    if page_num == t_meta.page_number:
+        t_meta.bbox[0] = min(t_meta.bbox[0], bx0)
+        t_meta.bbox[1] = min(t_meta.bbox[1], by0)
+        t_meta.bbox[2] = max(t_meta.bbox[2], bx1)
+        t_meta.bbox[3] = max(t_meta.bbox[3], by1)
+    elif page_num == t_meta.page_number + 1:
+        if t_meta.overflow_page is None or not t_meta.overflow_bbox:
+            t_meta.overflow_page = page_num
+            t_meta.overflow_bbox = [bx0, by0, bx1, by1]
+        else:
+            t_meta.overflow_bbox[0] = min(t_meta.overflow_bbox[0], bx0)
+            t_meta.overflow_bbox[1] = min(t_meta.overflow_bbox[1], by0)
+            t_meta.overflow_bbox[2] = max(t_meta.overflow_bbox[2], bx1)
+            t_meta.overflow_bbox[3] = max(t_meta.overflow_bbox[3], by1)
+    # For page_num >= t_meta.page_number + 2: text-only append (no bbox/overflow_bbox mutation).
 
 def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
     """
@@ -1216,10 +1287,12 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
     """
     if not os.path.exists(pdf_path):
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
-        
+
     filename = os.path.basename(pdf_path)
-    doc = pymupdf.open(pdf_path)
-    
+    with pymupdf.open(pdf_path) as doc:
+        return _parse_and_index_open_doc(doc, pdf_path, filename)
+
+def _parse_and_index_open_doc(doc: Any, pdf_path: str, filename: str) -> IndexedDocument:
     current_section = "Header"
     section_para_counters: Dict[str, int] = {}
     
@@ -1313,7 +1386,7 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
 
         full_text_accumulator.append(page_text)
         
-        blocks = order_page_blocks(raw_blocks, page)
+        blocks = order_page_blocks(raw_blocks, page, page_num=page_num)
 
         # Determine dominant body font size of the page (for born-digital documents)
         page_body_font = 10.0
@@ -1401,6 +1474,18 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
             if not block_text:
                 continue
 
+            # Inline start-of-block disclosure banner transition (e.g. 'Funding/Support: ...', 'Conflict of Interest Disclosures: ...')
+            # Anchored strictly to ^ and guarded against Page 1 structured-abstract Funding blocks.
+            first_clean_line = block_text.splitlines()[0].strip()
+            if (
+                first_clean_line
+                and current_section not in ("Header", "Abstract")
+                and DISCLOSURE_BANNER_REGEX.match(first_clean_line)
+                and not (page_num == 1 and re.match(r'^Funding\b', first_clean_line, re.IGNORECASE))
+            ):
+                current_section = "Disclosures"
+                active_table_anchor = None
+
             if current_section == "Header":
                 # Front matter preceding abstract/intro belongs to [Doc_Header]
                 continue
@@ -1408,7 +1493,10 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
             # Stage 2 Pre-Counter Gate: Check for non-prose metadata (sidebars, affiliations, DOIs, correspondence)
             if is_non_prose_metadata_block(b, page, block_text, page_num):
                 # Metadata blocks do NOT consume a paragraph index; they are recorded as metadata items
-                meta_anchor_id = f"[{current_section}, Meta p{page_num}_{int(b[1])}]"
+                meta_anchor_id = _dedupe_anchor_id(
+                    f"[{current_section}, Meta p{page_num}_{int(b[1])}]",
+                    indexed_doc.anchor_metadata
+                )
                 anchor_meta = CoordinateAnchor(
                     anchor_id=meta_anchor_id,
                     section=current_section,
@@ -1426,7 +1514,10 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
             
             # Stage 2 Table Footnote / Legend Gate:
             if current_section != "Abstract" and is_footnote_or_table_banner(block_text, b, float(page.rect.height), float(page.rect.width)):
-                meta_anchor_id = f"[{current_section}, TableNote p{page_num}_{int(b[1])}]"
+                meta_anchor_id = _dedupe_anchor_id(
+                    f"[{current_section}, TableNote p{page_num}_{int(b[1])}]",
+                    indexed_doc.anchor_metadata
+                )
                 anchor_meta = CoordinateAnchor(
                     anchor_id=meta_anchor_id,
                     section=current_section,
@@ -1469,26 +1560,27 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
             if table_cont_match:
                 c_num = table_cont_match.group(1)
                 cand_anchor = f"[{current_section}, Table {c_num}]"
-                if cand_anchor in indexed_doc.anchor_metadata or active_table_anchor == cand_anchor:
+                if active_table_anchor and re.match(
+                    rf'^\[{re.escape(current_section)}, Table {re.escape(c_num)}(?:_\d+)?\]$',
+                    active_table_anchor
+                ):
+                    active_table_page = page_num
+                    is_table_continuation = True
+                elif cand_anchor in indexed_doc.anchor_metadata:
                     active_table_anchor = cand_anchor
                     active_table_page = page_num
                     is_table_continuation = True
             elif table_match and active_table_anchor and page_num > active_table_page:
                 num_str = table_match.group(1)
-                if active_table_anchor == f"[{current_section}, Table {num_str}]":
+                if re.match(
+                    rf'^\[{re.escape(current_section)}, Table {re.escape(num_str)}(?:_\d+)?\]$',
+                    active_table_anchor
+                ):
                     active_table_page = page_num
                     is_table_continuation = True
 
             if is_table_continuation:
-                t_meta = indexed_doc.anchor_metadata.get(active_table_anchor)
-                if t_meta:
-                    t_meta.bbox[0] = min(t_meta.bbox[0], float(b[0]))
-                    t_meta.bbox[1] = min(t_meta.bbox[1], float(b[1]))
-                    t_meta.bbox[2] = max(t_meta.bbox[2], float(b[2]))
-                    t_meta.bbox[3] = max(t_meta.bbox[3], float(b[3]))
-                    indexed_doc.all_anchors[active_table_anchor] = (
-                        indexed_doc.all_anchors.get(active_table_anchor, "") + "\n" + block_text
-                    ).strip()
+                _append_table_continuation(indexed_doc, active_table_anchor, block_text, b, page_num)
                 continue
 
             if fig_match and not is_narrative:
@@ -1497,26 +1589,27 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
                 num_str = fig_match.group(1)
                 digits = re.findall(r'\d+', num_str)
                 idx_num = int(digits[0]) if digits else 1
-                anchor_id = f"[{current_section}, Fig {num_str}]"
+                anchor_id = _dedupe_anchor_id(f"[{current_section}, Fig {num_str}]", indexed_doc.anchor_metadata)
             elif (table_match or table_title_match) and not is_narrative:
                 item_type = "table"
                 if table_match:
                     num_str = table_match.group(1)
-                    anchor_id = f"[{current_section}, Table {num_str}]"
+                    base_tbl_id = f"[{current_section}, Table {num_str}]"
                 else:
-                    anchor_id = f"[{current_section}, Table p{page_num}_{int(b[1])}]"
+                    base_tbl_id = f"[{current_section}, Table p{page_num}_{int(b[1])}]"
+                anchor_id = _dedupe_anchor_id(base_tbl_id, indexed_doc.anchor_metadata)
                 active_table_anchor = anchor_id
                 active_table_page = page_num
             elif FIGURE_LEGEND_REGEX.search(block_text) or FIGURE_LEGEND_REGEX.search(raw_block_text):
                 active_table_anchor = None
                 item_type = "fig"
                 idx_num = 0
-                anchor_id = f"[{current_section}, FigLegend p{page_num}_{int(b[1])}]"
+                anchor_id = _dedupe_anchor_id(f"[{current_section}, FigLegend p{page_num}_{int(b[1])}]", indexed_doc.anchor_metadata)
             elif CALLOUT_BOX_REGEX.search(block_text) or CALLOUT_BOX_REGEX.search(raw_block_text) or re.search(r'\b(?:Can\s+a\s+model\s+combining|Key\s+Objective)\b', block_text, re.IGNORECASE):
                 active_table_anchor = None
                 item_type = "box"
                 idx_num = 0
-                anchor_id = f"[{current_section}, Box p{page_num}_{int(b[1])}]"
+                anchor_id = _dedupe_anchor_id(f"[{current_section}, Box p{page_num}_{int(b[1])}]", indexed_doc.anchor_metadata)
             else:
                 def is_table_content_block(text: str) -> bool:
                     t = text.strip()
@@ -1562,15 +1655,7 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
 
                 if active_table_anchor and (page_num <= active_table_page + 1) and (metrics.get("is_reconstructed_table") or is_table_content_block(block_text)):
                     active_table_page = page_num
-                    t_meta = indexed_doc.anchor_metadata.get(active_table_anchor)
-                    if t_meta:
-                        t_meta.bbox[0] = min(t_meta.bbox[0], float(b[0]))
-                        t_meta.bbox[1] = min(t_meta.bbox[1], float(b[1]))
-                        t_meta.bbox[2] = max(t_meta.bbox[2], float(b[2]))
-                        t_meta.bbox[3] = max(t_meta.bbox[3], float(b[3]))
-                        indexed_doc.all_anchors[active_table_anchor] = (
-                            indexed_doc.all_anchors.get(active_table_anchor, "") + "\n" + block_text
-                        ).strip()
+                    _append_table_continuation(indexed_doc, active_table_anchor, block_text, b, page_num)
                     continue
 
                 active_table_anchor = None
@@ -1605,7 +1690,7 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
                 if current_section != "Abstract" and (metrics.get("is_reconstructed_table") or is_dense_numeric_table or is_compressed_leading_table):
                     item_type = "table"
                     idx_num = 0
-                    anchor_id = f"[{current_section}, Table p{page_num}_{int(b[1])}]"
+                    anchor_id = _dedupe_anchor_id(f"[{current_section}, Table p{page_num}_{int(b[1])}]", indexed_doc.anchor_metadata)
                     active_table_anchor = anchor_id
                     active_table_page = page_num
                 elif current_section in ("References", "Bibliography"):
@@ -1702,5 +1787,4 @@ def parse_and_index_pdf(pdf_path: str) -> IndexedDocument:
                 last_para_anchor = anchor
 
     indexed_doc.raw_text = "\n\n".join(full_text_accumulator)
-    doc.close()
     return indexed_doc
