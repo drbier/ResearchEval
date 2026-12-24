@@ -2127,7 +2127,6 @@ def index_page():
                 box-shadow: 0 0 0 2px var(--highlight-ring, rgba(251, 191, 36, 0.5)), 0 0 15px var(--highlight-glow, rgba(245, 158, 11, 0.4));
                 z-index: 25;
                 pointer-events: auto;
-                transition: top 0.15s ease-out, left 0.15s ease-out, width 0.15s ease-out, height 0.15s ease-out;
             }
             @keyframes highlightPulse {
                 0% { box-shadow: 0 0 0 2px var(--highlight-ring-pulse, rgba(251, 191, 36, 0.8)), 0 0 20px var(--highlight-glow-pulse, rgba(245, 158, 11, 0.9)); }
@@ -6714,14 +6713,19 @@ ${scopedHtml}
 
                 requestAnimationFrame(() => {
                     const viewerRect = pageViewer.getBoundingClientRect();
-                    const hitboxRect = hitbox.getBoundingClientRect();
+                    const targetPage = (currentMeta && currentMeta.page) ? currentMeta.page : 1;
+                    const pageWrapper = document.getElementById('page-wrapper-' + targetPage);
+                    if (viewerRect.height === 0 || !pageWrapper) return;
 
-                    if (viewerRect.height === 0 || hitboxRect.height === 0) return;
+                    // Compute target scroll deterministically from pageWrapper + hitbox CSS coordinates
+                    const wrapperRect = pageWrapper.getBoundingClientRect();
+                    const hitboxTop = parseFloat(hitbox.style.top) || 0;
+                    const hitboxHeight = parseFloat(hitbox.style.height) || 0;
+                    if (hitboxHeight === 0) return;
 
-                    // Calculate precise relative offset of hitbox within pageViewer
                     const currentScroll = pageViewer.scrollTop;
-                    const relativeTop = hitboxRect.top - viewerRect.top;
-                    const targetScroll = currentScroll + relativeTop - (viewerRect.height / 2) + (hitboxRect.height / 2);
+                    const relativeTop = (wrapperRect.top - viewerRect.top) + hitboxTop;
+                    const targetScroll = currentScroll + relativeTop - (viewerRect.height / 2) + (hitboxHeight / 2);
 
                     pageViewer.scrollTo({
                         top: Math.max(0, targetScroll),
@@ -6754,9 +6758,9 @@ ${scopedHtml}
                 for (let p = 1; p <= totalPages; p++) {
                     const pageWrapper = document.createElement('div');
                     pageWrapper.id = `page-wrapper-${p}`;
-                    pageWrapper.className = 'relative bg-white dark:bg-slate-900 shadow rounded border border-slate-300 dark:border-slate-700 max-w-full inline-block transition';
+                    pageWrapper.className = 'relative bg-white dark:bg-slate-900 shadow rounded border border-slate-300 dark:border-slate-700 w-full transition';
                     pageWrapper.setAttribute('data-page', p);
-                    pageWrapper.style.minHeight = '750px';
+                    pageWrapper.style.aspectRatio = '595 / 842';
 
                     const badge = document.createElement('div');
                     badge.className = 'absolute top-2 left-2 px-2 py-0.5 bg-slate-800/70 text-white rounded text-[10px] font-mono pointer-events-none select-none z-10';
@@ -6765,14 +6769,20 @@ ${scopedHtml}
 
                     const img = document.createElement('img');
                     img.id = `pdf-page-img-${p}`;
-                    img.className = 'block max-w-full h-auto select-none rounded';
+                    img.className = 'block w-full h-auto select-none rounded';
                     img.alt = `Page ${p}`;
                     img.loading = (p <= 2) ? 'eager' : 'lazy';
                     img.src = `/view-pdf-page?filename=${encodeURIComponent(filename)}&page=${p}`;
 
                     img.onload = function() {
-                        if (currentMeta && (currentMeta.page || 1) === p) {
+                        pageWrapper.style.aspectRatio = '';
+                        if (!currentMeta) return;
+                        const activePage = currentMeta.page || 1;
+                        if (activePage === p) {
                             repositionHitbox(true);
+                        } else if (p < activePage) {
+                            // A page above the active target just loaded; re-center without animation to prevent drift
+                            centerHighlightInViewer(false);
                         }
                     };
 
@@ -8020,16 +8030,6 @@ ${scopedHtml}
                 let content = rawText;
                 // Strip raw {R_...} or [R_...] rule tags if emitted by model
                 content = content.replace(/\s*\{R_[A-Z0-9_]+\}/g, '').replace(/\s*\[R_[A-Z0-9_]+\]/g, '');
-                // Normalize any model variations like "Paragraph" -> "Para" in citations
-                content = content.replace(/(\[[^\]]*?\b)Paragraphs?\b/gi, '$1Para');
-
-                // Clean any raw LaTeX math formatting or macros emitted by the model
-                function cleanLatexMath(str) {
-                    if (!str) return '';
-                    let t = str;
-                    t = t.replace(/\\(?:text|mathrm|mathbf|mathit|mathsf)\{([^}]+)\}/g, '$1');
-                    t = t.replace(/\^\+/g, '⁺').replace(/\^\-/g, '⁻').replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\^0/g, '⁰').replace(/\^1/g, '¹');
-                    const greek = {
                         '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\delta': 'δ', '\\epsilon': 'ε',
                         '\\theta': 'θ', '\\lambda': 'λ', '\\mu': 'μ', '\\pi': 'π', '\\sigma': 'σ',
                         '\\tau': 'τ', '\\phi': 'φ', '\\chi': 'χ', '\\omega': 'ω', '\\pm': '±',
@@ -9645,24 +9645,24 @@ ${scopedHtml}
                     targetWrapper.appendChild(hitbox);
                 }
 
-                if (targetImg) {
-                    targetImg.loading = 'eager';
+                if (targetImg && targetImg.complete && targetImg.naturalWidth > 0) {
+                    repositionHitbox(true);
+                } else {
+                    if (targetImg) {
+                        targetImg.loading = 'eager';
+                    }
+                    if (pageViewer && targetWrapper) {
+                        const currentScroll = pageViewer.scrollTop;
+                        const viewerRect = pageViewer.getBoundingClientRect();
+                        const wrapperRect = targetWrapper.getBoundingClientRect();
+                        const targetScroll = currentScroll + (wrapperRect.top - viewerRect.top) - 20;
+                        pageViewer.scrollTo({
+                            top: Math.max(0, targetScroll),
+                            behavior: 'auto'
+                        });
+                    }
+                    repositionHitbox(true);
                 }
-
-                if (pageViewer && targetWrapper) {
-                    const currentScroll = pageViewer.scrollTop;
-                    const viewerRect = pageViewer.getBoundingClientRect();
-                    const wrapperRect = targetWrapper.getBoundingClientRect();
-                    const targetScroll = currentScroll + (wrapperRect.top - viewerRect.top) - 20;
-                    pageViewer.scrollTo({
-                        top: Math.max(0, targetScroll),
-                        behavior: 'smooth'
-                    });
-                }
-
-                repositionHitbox(true);
-                setTimeout(() => repositionHitbox(true), 80);
-                setTimeout(() => repositionHitbox(true), 250);
             }
 
             // =========================================================================
