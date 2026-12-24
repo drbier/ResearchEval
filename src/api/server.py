@@ -9490,6 +9490,31 @@ ${scopedHtml}
                                     break;
                                 }
                             }
+                            // Cross-section fallback: e.g. Table 3 indexed under a neighboring section
+                            if (!meta) {
+                                const targetToken = `${itemType.toLowerCase()} ${tblFigMatch[3]}`;
+                                for (const [k, v] of Object.entries(anchorIndex)) {
+                                    if (k.toLowerCase().includes(targetToken)) {
+                                        meta = v;
+                                        resolvedAnchorId = k;
+                                        break;
+                                    }
+                                }
+                            }
+                            // Merged-block text fallback (for legacy cached papers where consecutive tables merged)
+                            if (!meta) {
+                                const baseLabel = itemType.toLowerCase().startsWith('fig') ? 'fig(?:ure)?\\.?' : itemType.toLowerCase().startsWith('table') ? 'table' : itemType.toLowerCase();
+                                const captionRe = new RegExp(`(?:^|\\n)\\s*${baseLabel}\\s*${tblFigMatch[3]}\\b`, 'i');
+                                const entries = Object.entries(anchorIndex);
+                                const sameSecEntries = entries.filter(([k]) => k.toLowerCase().includes(expandedSec.toLowerCase()));
+                                for (const [k, v] of [...sameSecEntries, ...entries]) {
+                                    if (v && v.text && captionRe.test(v.text)) {
+                                        meta = v;
+                                        resolvedAnchorId = k;
+                                        break;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -9595,10 +9620,16 @@ ${scopedHtml}
                     }
                 } else {
                     currentMeta = null;
+                    if (subtitle) {
+                        subtitle.innerText = `${formatAnchorDisplay(anchor)} — not found in document index`;
+                    }
                     if (pageBadge) pageBadge.classList.add('hidden');
                     if (snippetBox) snippetBox.classList.add('hidden');
                     const popup = document.getElementById('sectionPopup');
                     if (popup) popup.style.display = 'none';
+                    const hitbox = document.getElementById('highlightHitbox');
+                    if (hitbox) hitbox.style.display = 'none';
+                    return;
                 }
 
                 if (placeholder) placeholder.classList.add('hidden');

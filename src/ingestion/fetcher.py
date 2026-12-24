@@ -1214,6 +1214,25 @@ class PaperFetcher:
         doc.save(output_path)
         doc.close()
 
+    @staticmethod
+    def _advance_y_after_textbox(page: pymupdf.Page, rect: pymupdf.Rect, rc: float, gap: float) -> float:
+        """
+        Compute the next vertical cursor y after insert_textbox().
+        PyMuPDF's rc can slightly underestimate the rendered glyph bottom for multi-line
+        wrapped table blocks; measuring the actual rendered block bottom prevents text
+        collisions and guarantees consistent inter-paragraph spacing for the indexer.
+        """
+        estimated_y1 = rect.y0 + ((rect.y1 - rect.y0) - rc)
+        actual_y1 = estimated_y1
+        try:
+            for b in page.get_text("blocks"):
+                if b[1] >= rect.y0 - 2.0 and b[3] <= rect.y1 + 20.0:
+                    if b[3] > actual_y1:
+                        actual_y1 = float(b[3])
+        except Exception:
+            pass
+        return actual_y1 + gap
+
     def _write_block_paginated(
         self,
         doc: pymupdf.Document,
@@ -1231,6 +1250,8 @@ class PaperFetcher:
         if not text_block or not text_block.strip():
             return
 
+        gap = 16.0 if fontsize <= 8.5 else 14.0
+
         if state["y"] > 760:
             state["page"] = doc.new_page(width=595, height=842)
             state["y"] = 50.0
@@ -1238,7 +1259,7 @@ class PaperFetcher:
         rect = pymupdf.Rect(50, state["y"], 545, 800)
         rc = state["page"].insert_textbox(rect, text_block, fontsize=fontsize, fontname="helv", color=color)
         if rc >= 0:
-            state["y"] += ((rect.y1 - rect.y0) - rc) + 10.0
+            state["y"] = self._advance_y_after_textbox(state["page"], rect, rc, gap=gap)
             return
 
         # Did not fit in remaining space on current page: retry at top of a fresh page
@@ -1248,7 +1269,7 @@ class PaperFetcher:
             rect = pymupdf.Rect(50, state["y"], 545, 800)
             rc = state["page"].insert_textbox(rect, text_block, fontsize=fontsize, fontname="helv", color=color)
             if rc >= 0:
-                state["y"] += ((rect.y1 - rect.y0) - rc) + 10.0
+                state["y"] = self._advance_y_after_textbox(state["page"], rect, rc, gap=gap)
                 return
 
         # Block is taller than an entire A4 page: split in half cleanly and recurse

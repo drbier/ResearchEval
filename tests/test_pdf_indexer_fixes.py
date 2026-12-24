@@ -311,13 +311,114 @@ class TestPdfIndexerFixes(unittest.TestCase):
     # Cache Invalidation: INDEXER_VERSION in get_composite_global_cache_key()
     # -----------------------------------------------------------------------
     def test_indexer_version_cache_key_invalidation(self):
-        self.assertEqual(INDEXER_VERSION, "v2_pdf_fixes")
+        self.assertEqual(INDEXER_VERSION, "v3_table_split_fixes")
         self.assertEqual(server.INDEXER_VERSION, INDEXER_VERSION)
 
-        key_v2 = server.get_composite_global_cache_key("PMC1234567", "gemini-3.8-flash")
-        with patch.object(server, "INDEXER_VERSION", "v3_future_indexer"):
-            key_v3 = server.get_composite_global_cache_key("PMC1234567", "gemini-3.8-flash")
-        self.assertNotEqual(key_v2, key_v3)
+        key_v3 = server.get_composite_global_cache_key("PMC1234567", "gemini-3.8-flash")
+        with patch.object(server, "INDEXER_VERSION", "v4_future_indexer"):
+            key_v4 = server.get_composite_global_cache_key("PMC1234567", "gemini-3.8-flash")
+        self.assertNotEqual(key_v3, key_v4)
+
+    # -----------------------------------------------------------------------
+    # Regression: JATS multi-paragraph Results & consecutive Tables 1-3 split
+    # -----------------------------------------------------------------------
+    def test_jats_consecutive_tables_and_results_paragraphs_split_cleanly(self):
+        import xml.etree.ElementTree as ET
+        from src.ingestion.fetcher import PaperFetcher
+
+        jats_xml = """
+        <article>
+          <front>
+            <article-meta>
+              <title-group><article-title>Melatonin Trial in Breast Cancer Survivors</article-title></title-group>
+              <abstract><p>Background: Randomized double-blind placebo-controlled trial.</p></abstract>
+            </article-meta>
+          </front>
+          <body>
+            <sec>
+              <title>Introduction</title>
+              <p>Breast cancer survivors frequently experience vasomotor symptoms during endocrine therapy.</p>
+            </sec>
+            <sec>
+              <title>Results</title>
+              <p>During one year, 85 eligible volunteers were recruited and 60 completed the trial.</p>
+              <p>Age and prior treatment distributions did not differ significantly between groups (P = 0.79).</p>
+              <p>Table 2 shows the reduction in hot flash frequency and severity over four weeks (P &lt; 0.001).</p>
+              <table-wrap>
+                <label>Table 1</label>
+                <caption><p>Baseline clinical and demographic characteristics (n=60)</p></caption>
+                <table>
+                  <tr><th>Variable</th><th>Melatonin</th><th>Placebo</th><th>P</th></tr>
+                  <tr><td>Age (years)</td><td>50.2 +/- 8.6</td><td>50.0 +/- 8.7</td><td>0.79</td></tr>
+                  <tr><td>Ductal</td><td>29 (85.3%)</td><td>23 (88.5%)</td><td>0.60</td></tr>
+                </table>
+                <table-wrap-foot><p>SD=Standard Deviation, *P-value based on effect size</p></table-wrap-foot>
+              </table-wrap>
+              <table-wrap>
+                <label>Table 2</label>
+                <caption><p>Mean daily hot flash scores over four weeks</p></caption>
+                <table>
+                  <tr><th>Week</th><th>Melatonin</th><th>Placebo</th><th>P</th></tr>
+                  <tr><td>Week 1</td><td>3.43 +/- 1.51</td><td>3.40 +/- 1.38</td><td>&lt;0.001</td></tr>
+                  <tr><td>Week 4</td><td>1.80 +/- 0.90</td><td>3.10 +/- 1.12</td><td>0.001</td></tr>
+                </table>
+              </table-wrap>
+              <table-wrap>
+                <label>Table 3</label>
+                <caption><p>Comparison of MRS, MENQOL, and FSFI scores</p></caption>
+                <table>
+                  <tr><th>Scale</th><th>Melatonin</th><th>Placebo</th><th>P</th></tr>
+                  <tr><td>MRS Total</td><td>12.4 +/- 4.1</td><td>18.9 +/- 5.2</td><td>&lt;0.001</td></tr>
+                  <tr><td>FSFI Total</td><td>24.1 +/- 3.8</td><td>19.2 +/- 4.0</td><td>0.001</td></tr>
+                </table>
+                <table-wrap-foot><p>MRS=Menopause Rating Scale, FSFI=Female Sexual Function Index</p></table-wrap-foot>
+              </table-wrap>
+            </sec>
+            <sec>
+              <title>Discussion</title>
+              <p>This study assessed the effects of melatonin on vasomotor symptoms in breast cancer survivors.</p>
+            </sec>
+          </body>
+        </article>
+        """
+        root = ET.fromstring(jats_xml)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pdf_path = os.path.join(tmpdir, "jats_tables_test.pdf")
+            fetcher = PaperFetcher(tmpdir)
+            fetcher._generate_pdf_from_jats(root, pdf_path, "Melatonin Trial")
+
+            indexed = parse_and_index_pdf(pdf_path)
+
+            # All 3 Results paragraphs must be distinct anchors (not collapsed into Para 1)
+            for p_idx in (1, 2, 3):
+                self.assertIn(f"[Results, Para {p_idx}]", indexed.anchor_metadata)
+
+            # Narrative sentence "Table 2 shows..." must remain Para 3, not hijack Table 2
+            self.assertIn("Table 2 shows", indexed.anchor_metadata["[Results, Para 3]"].text)
+
+            # All 3 tables must be distinct anchors with non-overlapping bboxes on same page
+            for t_idx in (1, 2, 3):
+                self.assertIn(f"[Results, Table {t_idx}]", indexed.anchor_metadata)
+
+            t1 = indexed.anchor_metadata["[Results, Table 1]"]
+            t2 = indexed.anchor_metadata["[Results, Table 2]"]
+            t3 = indexed.anchor_metadata["[Results, Table 3]"]
+            self.assertIn("Baseline clinical", t1.text)
+            self.assertNotIn("Table 2", t1.text)
+            self.assertIn("Mean daily hot flash", t2.text)
+            self.assertNotIn("Table 3", t2.text)
+            self.assertIn("Comparison of MRS", t3.text)
+
+            if t1.page_number == t2.page_number:
+                self.assertLess(t1.bbox[3], t2.bbox[1], "Table 1 and Table 2 bboxes must not overlap")
+            if t2.page_number == t3.page_number:
+                self.assertLess(t2.bbox[3], t3.bbox[1], "Table 2 and Table 3 bboxes must not overlap")
+
+            # Discussion must start cleanly as its own anchor
+            self.assertIn("[Discussion, Para 1]", indexed.anchor_metadata)
+            d1 = indexed.anchor_metadata["[Discussion, Para 1]"]
+            if t3.page_number == d1.page_number:
+                self.assertLess(t3.bbox[3], d1.bbox[1], "Table 3 and Discussion must not overlap")
 
 
 if __name__ == "__main__":

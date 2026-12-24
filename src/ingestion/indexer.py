@@ -6,7 +6,7 @@ from typing import List, Dict, Any, Tuple, Optional
 from pydantic import BaseModel
 
 MATH_OPERATORS = set("+-*/=<>≤≥±%~^≠≈#&|°")
-INDEXER_VERSION = "v2_pdf_fixes"
+INDEXER_VERSION = "v3_table_split_fixes"
 
 def compute_numeric_symbol_density(text: str) -> float:
     if not text:
@@ -178,6 +178,11 @@ def detect_section_header(line: str, current_section: Optional[str] = None, page
         upper in ('INTERPRETATION', 'INTERPRETATIONS', 'FUNDING')
         or upper.startswith(('FUNDING:', 'FUNDING ', 'FUNDING.', 'FUNDING -'))
     ):
+        return None
+
+    # Constraint 3: 'ABSTRACT', 'SUMMARY', and 'HIGHLIGHTS' only denote the front-matter Abstract on Pages 1-2
+    # (never mid-body subsections like "SUMMARY" inside Results or Discussion on later pages).
+    if (page_num >= 3 or current_section in ('Methods', 'Results', 'Discussion', 'Conclusions')) and upper in ('ABSTRACT', 'SUMMARY', 'HIGHLIGHTS'):
         return None
     
     section_map = {
@@ -1096,12 +1101,21 @@ def cluster_column_lines(lines: List[Dict[str, Any]], max_vgap: float = 14.0, pa
         curr_text = l["text"].strip()
         
         is_break = False
-        # 1. Structured header, subsection heading (e.g. 2.1, 2.2), or main section title line always starts a new cluster
+        # 1. Structured header, subsection heading (e.g. 2.1, 2.2), main section title, or new Table/Figure caption always starts a new cluster
         if is_structured_header_line(curr_text, prev_text):
             is_break = True
         elif detect_section_header(curr_text):
             is_break = True
         elif re.match(r'^\d+\.\d+(?:\.\d+)*\.?\s+[A-Z]', curr_text):
+            is_break = True
+        elif (
+            re.match(r'^(?:Table|TABLE)\s*(?:\d+[A-Za-z]?|[IVXLCDM]+)(?:[\s\.\:\-\–—]|$)', curr_text)
+            or re.match(r'^(?:Fig(?:ure)?\.?|FIG(?:URE)?\.?)\s*\d+[A-Za-z]?(?:[\s\.\:\-\–—]|$)', curr_text, re.IGNORECASE)
+        ) and not re.match(
+            r'^(?:Table|TABLE|Fig(?:ure)?\.?|FIG(?:URE)?\.?)\s*(?:\d+[A-Za-z]?|[IVXLCDM]+)\s+(?:shows?|presents?|displays?|depicts?|illustrates?|demonstrates?|compares?|indicates?|reveals?|summarizes?|lists?|reports?|provides?|plots?|evaluates?|is|are|was|were|has|have|can|may|also|and|or|in|of|with|for|to|by|as|that|which|from)\b',
+            curr_text,
+            re.IGNORECASE,
+        ) and not (vgap < 4.0 and re.search(r'(?:\b(?:in|of|see|from|with|and|or|to|by|at|for)|[\(\[])$', prev_text, re.IGNORECASE)):
             is_break = True
         # 2. Substantial vertical leading gap with sentence-terminal punctuation
         elif (vgap > max(7.5, 0.85 * median_h) or (l["bbox"][3] - l["bbox"][1] >= 1.35 * median_h and vgap > 5.0)) and re.search(r'[\.\?!:]["\'\]\)]*$', prev_text):
