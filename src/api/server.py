@@ -10913,6 +10913,10 @@ ${scopedHtml}
                             </div>
                         `;
                     } else {
+                        let analysisMatchCount = 0;
+                        let commentaryMatchCount = 0;
+                        let unmatchedCount = 0;
+
                         const cardsHtml = discrepancies.map((d, idx) => {
                             const isRed = (d.severity || '').toUpperCase() === 'RED';
                             const category = (d.category || 'ANALYSIS').replace(/_/g, ' ');
@@ -10933,11 +10937,22 @@ ${scopedHtml}
                                 `;
                             }
 
-                            const normQuote = normTypo(d.quoted_claim || '');
+                            const normQuote = normTypo(d.quoted_claim || '').trim();
                             const canApplyCommentary = Boolean(normComm.trim() && normQuote && normComm.includes(normQuote));
                             const canApplyAnalysis = Boolean(normAnal.trim() && normQuote && normAnal.includes(normQuote));
+                            if (canApplyAnalysis) analysisMatchCount++;
+                            if (canApplyCommentary) commentaryMatchCount++;
+                            if (!canApplyAnalysis && !canApplyCommentary) unmatchedCount++;
+
                             const applyTarget = canApplyCommentary ? 'commentary' : (canApplyAnalysis ? 'analysis' : '');
                             const applyLabel = canApplyCommentary ? 'Apply to Commentary' : (canApplyAnalysis ? 'Apply to Analysis' : '');
+                            const sourceTagHtml = (canApplyCommentary && canApplyAnalysis)
+                                ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">In Analysis &amp; Commentary</span>`
+                                : (canApplyCommentary
+                                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">In Commentary</span>`
+                                    : (canApplyAnalysis
+                                        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">In Clinical Analysis</span>`
+                                        : ''));
 
                             return `
                                 <div class="p-3.5 rounded-lg border ${isRed ? 'border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20' : 'border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20'} space-y-2 text-xs">
@@ -10945,6 +10960,7 @@ ${scopedHtml}
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isRed ? 'bg-rose-200 text-rose-900 border border-rose-300' : 'bg-amber-200 text-amber-900 border border-amber-300'}">${escapeHtml(category)}</span>
                                             <span class="text-[10px] font-mono text-slate-500 uppercase">${escapeHtml(scope)}</span>
+                                            ${sourceTagHtml}
                                         </div>
                                         <span class="text-[10px] font-bold ${isRed ? 'text-rose-700' : 'text-amber-700'}">${isRed ? 'CRITICAL DISCREPANCY' : 'CAUTION / BOUNDARY'}</span>
                                     </div>
@@ -10977,14 +10993,18 @@ ${scopedHtml}
                         }).join('');
 
                         const hasComm = Boolean(commentaryVal.trim());
+                        const showAnalysisBtn = (analysisMatchCount > 0) || (unmatchedCount > 0) || (!hasComm);
+                        const showCommentaryBtn = hasComm && ((commentaryMatchCount > 0) || (unmatchedCount > 0));
+                        const findingNoun = discrepancies.length === 1 ? '1 QC finding' : `all ${discrepancies.length} QC findings`;
                         const bulkBarHtml = `
                             <div class="p-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span class="font-semibold text-emerald-900 dark:text-emerald-200">✨ Incorporate all ${discrepancies.length} QC finding(s) via Review-First Update:</span>
+                                <span class="font-semibold text-emerald-900 dark:text-emerald-200">✨ Incorporate ${findingNoun} via Review-First Update:</span>
                                 <div class="flex flex-wrap items-center gap-2">
+                                    ${showAnalysisBtn ? `
                                     <button type="button" data-qc-incorporate="analysis" onclick="incorporateAllQCFixes('analysis', this)" class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer">
                                         Update Clinical Analysis
-                                    </button>
-                                    ${hasComm ? `
+                                    </button>` : ''}
+                                    ${showCommentaryBtn ? `
                                     <button type="button" data-qc-incorporate="commentary" onclick="incorporateAllQCFixes('commentary', this)" class="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs shadow-2xs transition cursor-pointer">
                                         Update Commentary
                                     </button>` : ''}
