@@ -3398,6 +3398,9 @@ def index_page():
                             </div>
                             <div class="flex items-center gap-2">
                                 <span id="leftPaneHint" class="text-xs text-slate-400 italic hidden lg:inline">Click any pill to inspect</span>
+                                <button type="button" onclick="runSecondaryQCAudit(currentActiveLeftTab === 'commentary' ? 'commentary' : (currentActiveLeftTab === 'thinking' ? 'thinking' : 'analysis'))" id="runQCAuditTopBtn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-slate-850 border border-sky-300 dark:border-sky-700 hover:bg-sky-50 dark:hover:bg-slate-800 text-sky-700 dark:text-sky-300 text-xs font-semibold transition shadow-2xs cursor-pointer" title="Run an independent adversarial QC audit directly against the manuscript">
+                                    <span>🛡️</span> <span id="runQCAuditTopBtnText">Audit Analysis</span>
+                                </button>
                                 <button type="button" onclick="toggleAppraisalDiscussPanel()" id="appraisalDiscussToggleBtn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-slate-850 border border-slate-300 dark:border-slate-700 hover:border-sky-400 dark:hover:border-sky-600 text-slate-700 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-300 text-xs font-semibold transition shadow-2xs cursor-pointer" title="Paste an external audit or critique to verify against the manuscript and optionally update">
                                     <span>⚖️</span> <span>Challenge / Update</span>
                                 </button>
@@ -3519,6 +3522,23 @@ def index_page():
                                     </div>
                                 </div>
                             </div>
+                            <!-- Inline Adversarial QC Audit Panel (Clinical Analysis Tab) -->
+                            <div id="analysis_QcAuditSection" class="hidden mb-4 bg-white dark:bg-slate-900 rounded-xl border border-sky-200 dark:border-sky-800/70 p-4 space-y-3 shadow-xs flex-shrink-0">
+                                <div id="analysis_QcAuditHeaderCard" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5"><span>🛡️</span> <span>Adversarial QC Audit</span></span>
+                                        <span id="analysis_QcIntegrityBadge" class="px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700">PENDING</span>
+                                        <span id="analysis_QcScopeBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Scope: Clinical Analysis</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 hidden sm:inline">Deterministic temp=0.0</span>
+                                        <button type="button" onclick="closeAnalysisQcPanel()" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xs font-bold cursor-pointer" title="Dismiss audit panel">✕</button>
+                                    </div>
+                                </div>
+                                <p id="analysis_QcSummaryVerdict" class="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 p-3 rounded-md border border-slate-200 dark:border-slate-800 leading-relaxed"></p>
+                                <div id="analysis_QcDesignCaveatBox" class="hidden p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200 leading-relaxed"></div>
+                                <div id="analysis_QcDiscrepanciesFeed" class="space-y-3"></div>
+                            </div>
                             <div id="outputMarkdown" class="prose max-w-none text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/70 p-6 rounded-lg border border-slate-200 dark:border-slate-800 text-sm leading-relaxed flex-1"></div>
                             <!-- Ask Tab Container (Conversational QA Interrogation) -->
                             <div id="askContainer" class="hidden flex-1 flex flex-col min-h-0 space-y-3">
@@ -3592,6 +3612,9 @@ def index_page():
                                         <button onclick="openSettingsModal('voice')" class="text-xs text-sky-600 hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300 font-medium transition cursor-pointer flex items-center gap-1 px-1.5 py-1 rounded hover:bg-sky-50 dark:hover:bg-sky-950/50">
                                             <span>⚙️</span> <span>Calibrate Voice</span>
                                         </button>
+                                        <button type="button" id="commentaryAuditStatusPill" onclick="handleCommentaryAuditPillClick()" class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-950/70 transition cursor-pointer flex items-center gap-1" title="Run Adversarial QC Audit on the Clinical Analysis before generating commentary">
+                                            <span>🛡️</span> <span>Analysis not yet audited · Audit First</span>
+                                        </button>
                                         <button id="generateCommentaryBtn" onclick="generateClinicalCommentary()" class="btn-primary-accent text-white font-semibold text-xs px-3.5 py-1.5 rounded-md transition shadow-2xs flex items-center gap-1.5 cursor-pointer">
                                             <span>✨</span> <span id="generateCommentaryBtnText">Generate Commentary</span>
                                         </button>
@@ -3641,8 +3664,8 @@ def index_page():
                                     
                                     <div class="flex items-center justify-between pt-1">
                                         <span class="text-[11px] text-slate-400 font-mono" id="commentaryCharCount">0 characters</span>
-                                        <button id="runQCAuditBtn" onclick="runSecondaryQCAudit()" class="px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-850 hover:bg-sky-50 dark:hover:bg-slate-800 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 font-semibold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
-                                            <span>🛡️</span> <span id="runQCAuditBtnText">Run Adversarial QC Audit</span>
+                                        <button id="runQCAuditBtn" onclick="runSecondaryQCAudit('commentary')" class="px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-850 hover:bg-sky-50 dark:hover:bg-slate-800 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 font-semibold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
+                                            <span>🛡️</span> <span id="runQCAuditBtnText">Audit Clinical Analysis</span>
                                         </button>
                                     </div>
                                 </div>
@@ -3650,9 +3673,10 @@ def index_page():
                                 <!-- QC Audit Results Container -->
                                 <div id="qcAuditSection" class="hidden flex-1 flex flex-col space-y-3">
                                     <div id="qcAuditHeaderCard" class="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 flex flex-wrap items-center justify-between gap-2">
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex items-center gap-2 flex-wrap">
                                             <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Adversarial QC Audit</span>
                                             <span id="qcIntegrityBadge" class="px-2.5 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">Verified</span>
+                                            <span id="qcScopeBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Scope: Clinical Analysis</span>
                                         </div>
                                         <span id="qcModelBadge" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Deterministic temp=0.0</span>
                                     </div>
@@ -7009,6 +7033,8 @@ ${scopedHtml}
                 if (askView) askView.classList.add('hidden');
                 if (thinkingView) thinkingView.classList.add('hidden');
                 if (commentaryView) commentaryView.classList.add('hidden');
+                const analysisQcSec = document.getElementById('analysis_QcAuditSection');
+                if (analysisQcSec) analysisQcSec.classList.add('hidden');
 
                 if (tabAppraisalBtn) tabAppraisalBtn.className = inactiveClass;
                 if (tabAskBtn) tabAskBtn.className = inactiveClass;
@@ -7017,6 +7043,7 @@ ${scopedHtml}
 
                 if (tab === 'appraisal') {
                     if (appraisalView) appraisalView.classList.remove('hidden');
+                    if (analysisQcSec && analysisQcPanelOpen) analysisQcSec.classList.remove('hidden');
                     if (tabAppraisalBtn) tabAppraisalBtn.className = activeClass;
                     if (hint) hint.innerText = "Click any coordinate pill to inspect source text";
                 } else if (tab === 'ask') {
@@ -7279,9 +7306,10 @@ ${escapeHtml(thought)}
                         </p>
                         <div id="thinking_QcAuditSection" class="hidden space-y-3 pt-2">
                             <div id="thinking_QcAuditHeaderCard" class="p-3.5 rounded-lg border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
                                     <span class="text-xs font-bold text-slate-800">Audit Status:</span>
                                     <span id="thinking_QcIntegrityBadge" class="px-2.5 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">Verified</span>
+                                    <span id="thinking_QcScopeBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">Scope: Clinical Analysis</span>
                                 </div>
                                 <span class="text-[11px] font-mono text-slate-500">Deterministic temp=0.0</span>
                             </div>
@@ -8268,6 +8296,8 @@ ${scopedHtml}
 
             function resetCommentaryAndQCPanels(clearCommentary = true) {
                 lastQCAuditData = null;
+                lastQCAuditScope = 'Clinical Analysis';
+                analysisQcPanelOpen = false;
                 if (clearCommentary) {
                     resetAppraisalDiscuss();
                     toggleAppraisalDiscussPanel(false);
@@ -8277,9 +8307,10 @@ ${scopedHtml}
                         updateCommentaryCharCount();
                     }
                 }
-                ['', 'thinking_'].forEach(prefix => {
+                ['', 'thinking_', 'analysis_'].forEach(prefix => {
                     const qcSection = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
                     const badge = document.getElementById(prefix ? `${prefix}QcIntegrityBadge` : 'qcIntegrityBadge');
+                    const scopeBadge = document.getElementById(prefix ? `${prefix}QcScopeBadge` : 'qcScopeBadge');
                     const summaryVerdict = document.getElementById(prefix ? `${prefix}QcSummaryVerdict` : 'qcSummaryVerdict');
                     const caveatBox = document.getElementById(prefix ? `${prefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
                     const feed = document.getElementById(prefix ? `${prefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
@@ -8288,6 +8319,7 @@ ${scopedHtml}
                         badge.innerText = 'PENDING';
                         badge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700';
                     }
+                    if (scopeBadge) scopeBadge.innerText = 'Scope: Clinical Analysis';
                     if (summaryVerdict) summaryVerdict.innerText = '';
                     if (caveatBox) {
                         caveatBox.innerHTML = '';
@@ -8295,6 +8327,8 @@ ${scopedHtml}
                     }
                     if (feed) feed.innerHTML = '';
                 });
+                updateAuditButtonLabels();
+                updateCommentaryAuditStatusPill('unaudited');
             }
 
             function renderAppraisalResults(data) {
@@ -10540,6 +10574,76 @@ ${scopedHtml}
                 if (ta && cc) {
                     cc.innerText = `${ta.value.length} characters`;
                 }
+                updateAuditButtonLabels();
+            }
+
+            let lastQCAuditData = null;
+            let lastQCAuditScope = 'Clinical Analysis';
+            let analysisQcPanelOpen = false;
+
+            function updateAuditButtonLabels() {
+                const ta = document.getElementById('commentaryTextarea');
+                const hasCommentary = Boolean(ta && ta.value.trim());
+                const qcBtnText = document.getElementById('runQCAuditBtnText');
+                const qcBtnTopText = document.getElementById('runQCAuditTopBtnText');
+                const qcBtnThinkingText = document.getElementById('runQCAuditThinkingBtnText');
+                const qcBtn = document.getElementById('runQCAuditBtn');
+                if (qcBtn && qcBtn.disabled) return; // Don't overwrite active loading label
+                if (qcBtnText) qcBtnText.innerText = hasCommentary ? 'Audit Analysis & Commentary' : 'Audit Clinical Analysis';
+                if (qcBtnTopText) qcBtnTopText.innerText = hasCommentary ? 'Audit Analysis & Commentary' : 'Audit Analysis';
+                if (qcBtnThinkingText) qcBtnThinkingText.innerText = hasCommentary ? 'Audit Analysis & Commentary' : 'Audit Clinical Analysis';
+            }
+
+            function closeAnalysisQcPanel() {
+                analysisQcPanelOpen = false;
+                const sec = document.getElementById('analysis_QcAuditSection');
+                if (sec) sec.classList.add('hidden');
+            }
+
+            function updateCommentaryAuditStatusPill(state = 'unaudited', discrepancyCount = 0) {
+                const pill = document.getElementById('commentaryAuditStatusPill');
+                if (!pill) return;
+                pill.disabled = false;
+                if (state === 'auditing') {
+                    pill.disabled = true;
+                    pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 cursor-wait flex items-center gap-1';
+                    pill.innerHTML = '<span>⏳</span> <span>Auditing Analysis...</span>';
+                    pill.title = 'Adversarial QC audit in progress';
+                } else if (state === 'verified') {
+                    pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 transition cursor-pointer flex items-center gap-1';
+                    pill.innerHTML = '<span>✓</span> <span>Analysis Verified</span>';
+                    pill.title = 'Click to view Adversarial QC Audit results';
+                } else if (state === 'caution' || state === 'discrepancy') {
+                    const isRed = state === 'discrepancy';
+                    const countLabel = discrepancyCount > 0
+                        ? `${discrepancyCount} Issue${discrepancyCount === 1 ? '' : 's'} Flagged`
+                        : 'Nuance Flagged';
+                    pill.className = isRed
+                        ? 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-950/70 transition cursor-pointer flex items-center gap-1'
+                        : 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-950/70 transition cursor-pointer flex items-center gap-1';
+                    pill.innerHTML = `<span>⚠</span> <span>${countLabel}</span>`;
+                    pill.title = 'Click to review flagged discrepancies below';
+                } else if (state === 'error') {
+                    pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 hover:bg-rose-100 transition cursor-pointer flex items-center gap-1';
+                    pill.innerHTML = '<span>⚠</span> <span>Audit Error · Retry</span>';
+                    pill.title = 'Click to retry Adversarial QC Audit';
+                } else {
+                    pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-950/70 transition cursor-pointer flex items-center gap-1';
+                    pill.innerHTML = '<span>🛡️</span> <span>Analysis not yet audited · Audit First</span>';
+                    pill.title = 'Run Adversarial QC Audit on the Clinical Analysis before generating commentary';
+                }
+            }
+
+            function handleCommentaryAuditPillClick() {
+                if (!lastQCAuditData || (lastQCAuditData.overall_integrity || '').toUpperCase() === 'AUDIT_ERROR') {
+                    runSecondaryQCAudit('commentary');
+                    return;
+                }
+                const qcSec = document.getElementById('qcAuditSection');
+                if (qcSec) {
+                    qcSec.classList.remove('hidden');
+                    qcSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
             }
 
             function copyCommentaryToClipboard() {
@@ -10631,14 +10735,6 @@ ${scopedHtml}
                 const ta = document.getElementById('commentaryTextarea');
                 let draftText = ta ? ta.value.trim() : '';
 
-                // If initiated from the Thinking/Audit tab, draft commentary is optional
-                if (!draftText && sourceOrigin === 'commentary') {
-                    // Check if user wants to audit appraisal alone
-                    if (!confirm("No commentary text has been drafted yet. Would you like to run an Adversarial QC Audit on the Clinical Analysis alone?")) {
-                        return;
-                    }
-                }
-
                 const appraisalText = (window.ResearchAppState && window.ResearchAppState.lastAppraisalMarkdown) 
                     ? window.ResearchAppState.lastAppraisalMarkdown 
                     : (document.getElementById('outputMarkdown')?.innerText || '');
@@ -10648,19 +10744,35 @@ ${scopedHtml}
                     return;
                 }
 
+                // If triggered from the top bar while on Ask tab, switch to Clinical Analysis so inline results are visible
+                if (sourceOrigin === 'analysis' && currentActiveLeftTab !== 'appraisal') {
+                    switchLeftTab('appraisal');
+                }
+
+                lastQCAuditScope = draftText ? 'Analysis + Commentary' : 'Clinical Analysis';
+                if (sourceOrigin === 'analysis') {
+                    analysisQcPanelOpen = true;
+                }
+
                 const qcBtnCommentary = document.getElementById('runQCAuditBtn');
                 const qcBtnThinking = document.getElementById('runQCAuditThinkingBtn');
+                const qcBtnTop = document.getElementById('runQCAuditTopBtn');
                 const qcBtnText = document.getElementById('runQCAuditBtnText');
                 const qcBtnTextThinking = document.getElementById('runQCAuditThinkingBtnText');
+                const qcBtnTextTop = document.getElementById('runQCAuditTopBtnText');
 
                 if (qcBtnCommentary) qcBtnCommentary.disabled = true;
                 if (qcBtnThinking) qcBtnThinking.disabled = true;
+                if (qcBtnTop) qcBtnTop.disabled = true;
                 if (qcBtnText) qcBtnText.innerText = "Auditing (temp=0.0)...";
                 if (qcBtnTextThinking) qcBtnTextThinking.innerText = "Auditing (temp=0.0)...";
+                if (qcBtnTextTop) qcBtnTextTop.innerText = "Auditing...";
+                updateCommentaryAuditStatusPill('auditing');
 
-                const activePrefix = (sourceOrigin === 'thinking') ? 'thinking_' : '';
+                const activePrefix = (sourceOrigin === 'thinking') ? 'thinking_' : ((sourceOrigin === 'analysis') ? 'analysis_' : '');
                 const targetQcSec = document.getElementById(activePrefix ? `${activePrefix}QcAuditSection` : 'qcAuditSection');
                 const targetBadge = document.getElementById(activePrefix ? `${activePrefix}QcIntegrityBadge` : 'qcIntegrityBadge');
+                const targetScope = document.getElementById(activePrefix ? `${activePrefix}QcScopeBadge` : 'qcScopeBadge');
                 const targetVerdict = document.getElementById(activePrefix ? `${activePrefix}QcSummaryVerdict` : 'qcSummaryVerdict');
                 const targetCaveat = document.getElementById(activePrefix ? `${activePrefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
                 const targetFeed = document.getElementById(activePrefix ? `${activePrefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
@@ -10669,12 +10781,13 @@ ${scopedHtml}
                     targetBadge.innerText = '⏳ Auditing Manuscript...';
                     targetBadge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border border-sky-300 dark:border-sky-700';
                 }
-                if (targetVerdict) targetVerdict.innerText = 'Cross-checking all quantitative figures, tables, methodological caveats, and epistemic boundaries against the full manuscript...';
+                if (targetScope) targetScope.innerText = `Scope: ${lastQCAuditScope}`;
+                if (targetVerdict) targetVerdict.innerText = `Cross-checking ${lastQCAuditScope.toLowerCase()} figures, tables, methodological caveats, and epistemic boundaries against the full manuscript...`;
                 if (targetCaveat) { targetCaveat.innerHTML = ''; targetCaveat.classList.add('hidden'); }
                 if (targetFeed) targetFeed.innerHTML = '';
                 if (targetQcSec) {
                     targetQcSec.classList.remove('hidden');
-                    if (sourceOrigin === 'thinking') targetQcSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    targetQcSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
 
                 try {
@@ -10701,34 +10814,47 @@ ${scopedHtml}
                     }
 
                     const data = await resp.json();
-                    renderQCAuditResults(data, sourceOrigin);
+                    renderQCAuditResults(data, sourceOrigin, lastQCAuditScope);
                 } catch (e) {
+                    updateCommentaryAuditStatusPill('error');
                     alert("QC audit failed: " + e.message);
                 } finally {
                     if (qcBtnCommentary) qcBtnCommentary.disabled = false;
                     if (qcBtnThinking) qcBtnThinking.disabled = false;
-                    if (qcBtnText) qcBtnText.innerText = 'Run Adversarial QC Audit';
-                    if (qcBtnTextThinking) qcBtnTextThinking.innerText = 'Run Adversarial QC Verification';
+                    if (qcBtnTop) qcBtnTop.disabled = false;
+                    updateAuditButtonLabels();
                 }
             }
 
-            let lastQCAuditData = null;
-
-            function renderQCAuditResults(data, sourceOrigin = 'both') {
+            function renderQCAuditResults(data, sourceOrigin = 'both', auditScope = null) {
                 lastQCAuditData = data;
+                if (auditScope) lastQCAuditScope = auditScope;
                 const integrity = (data.overall_integrity || 'VERIFIED').toUpperCase();
                 const discrepancies = data.discrepancies || [];
 
+                // Update persistent Commentary tab audit status pill
+                if (integrity === 'AUDIT_ERROR') {
+                    updateCommentaryAuditStatusPill('error');
+                } else if (integrity === 'VERIFIED') {
+                    updateCommentaryAuditStatusPill('verified', 0);
+                } else if (integrity === 'CAUTION') {
+                    updateCommentaryAuditStatusPill('caution', discrepancies.length);
+                } else {
+                    updateCommentaryAuditStatusPill('discrepancy', discrepancies.length);
+                }
+
                 // Helper to populate a QC block
-                const populateQCBlock = (prefix) => {
+                const populateQCBlock = (prefix, revealSection = true) => {
                     const qcSec = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
                     const integrityBadge = document.getElementById(prefix ? `${prefix}QcIntegrityBadge` : 'qcIntegrityBadge');
+                    const scopeBadge = document.getElementById(prefix ? `${prefix}QcScopeBadge` : 'qcScopeBadge');
                     const summaryVerdict = document.getElementById(prefix ? `${prefix}QcSummaryVerdict` : 'qcSummaryVerdict');
                     const caveatBox = document.getElementById(prefix ? `${prefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
                     const feed = document.getElementById(prefix ? `${prefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
 
                     if (!qcSec) return;
-                    qcSec.classList.remove('hidden');
+                    if (revealSection) qcSec.classList.remove('hidden');
+                    if (scopeBadge) scopeBadge.innerText = `Scope: ${lastQCAuditScope}`;
 
                     if (integrityBadge) {
                         const confTag = data.confidence_tag ? ` · ${data.confidence_tag}` : '';
@@ -10908,13 +11034,11 @@ ${scopedHtml}
                     feed.innerHTML = discrepanciesHtml + verifiedHtml + publishHtml;
                 };
 
-                // Render in the originating tab (and mirror to Thinking/Audit when run from Commentary)
-                if (sourceOrigin === 'thinking') {
-                    populateQCBlock('thinking_');
-                } else {
-                    populateQCBlock('');
-                    populateQCBlock('thinking_');
-                }
+                // Mirror results across Commentary, Thinking/Audit, and Clinical Analysis inline panel
+                populateQCBlock('', true);
+                populateQCBlock('thinking_', true);
+                analysisQcPanelOpen = true;
+                populateQCBlock('analysis_', currentActiveLeftTab === 'appraisal');
             }
 
             function applyQCSuggestion(index, target = 'commentary') {
