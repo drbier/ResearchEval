@@ -3492,6 +3492,7 @@ def index_page():
                                     </div>
                                     <div class="flex items-center gap-1.5">
                                         <select id="appraisalDiscussTarget" class="text-[11px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer">
+                                            <option value="both">Target: Both (Analysis &amp; Commentary)</option>
                                             <option value="analysis">Target: Clinical Analysis</option>
                                             <option value="commentary">Target: Commentary</option>
                                         </select>
@@ -6121,10 +6122,11 @@ ${scopedHtml}
                 const shouldOpen = (typeof forceState === 'boolean') ? forceState : panel.classList.contains('hidden');
                 panel.classList.toggle('hidden', !shouldOpen);
                 if (shouldOpen) {
-                    // Sync target dropdown with active tab
+                    // Sync target dropdown: default to Both when commentary exists, else Clinical Analysis
                     const targetSel = document.getElementById('appraisalDiscussTarget');
                     if (targetSel) {
-                        targetSel.value = (currentActiveLeftTab === 'commentary') ? 'commentary' : 'analysis';
+                        const hasComm = Boolean(getClinicianCommentaryText && getClinicianCommentaryText().trim());
+                        targetSel.value = hasComm ? 'both' : 'analysis';
                     }
                     document.getElementById('appraisalDiscussInput')?.focus();
                 }
@@ -6162,7 +6164,11 @@ ${scopedHtml}
                     return false;
                 }
                 const target = document.getElementById('appraisalDiscussTarget')?.value || 'analysis';
-                const currentMd = (target === 'commentary') ? getClinicianCommentaryText() : getRawAppraisalMarkdown();
+                const analysisMd = getRawAppraisalMarkdown() || '';
+                const commentaryMd = getClinicianCommentaryText() || '';
+                const currentMd = (target === 'commentary')
+                    ? commentaryMd
+                    : (target === 'both' ? (analysisMd || commentaryMd) : analysisMd);
                 if (!currentMd) {
                     alert(target === 'commentary' ? 'No commentary drafted yet to challenge.' : 'No clinical analysis available to challenge.');
                     return false;

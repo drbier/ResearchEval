@@ -275,7 +275,12 @@ class PaperQAEngine:
             if turns:
                 history_blob = "\n\n### PRIOR DISCUSSION:\n" + "\n".join(turns)
 
-        target_label = "Clinician Editorial Commentary" if target == "commentary" else "Clinical Analysis Appraisal"
+        if target == "both":
+            target_label = "Clinical Analysis Appraisal and Clinician Editorial Commentary"
+        elif target == "commentary":
+            target_label = "Clinician Editorial Commentary"
+        else:
+            target_label = "Clinical Analysis Appraisal"
 
         system_instruction = (
             f"You are a deterministic, evidence-bound clinical methodologist adjudicating feedback or an external audit on a {target_label}.\n"
@@ -303,7 +308,7 @@ class PaperQAEngine:
             "}"
         )
 
-        effective_analysis = (analysis_markdown or "").strip() or (current_markdown.strip() if target != "commentary" else "")
+        effective_analysis = (analysis_markdown or "").strip() or (current_markdown.strip() if target == "analysis" else "")
         effective_commentary = (commentary_text or "").strip() or (current_markdown.strip() if target == "commentary" else "")
 
         context_sections = []
