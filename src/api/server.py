@@ -6297,8 +6297,8 @@ ${scopedHtml}
                     }
                 }
 
-                // Reset stale Adversarial QC Audit results so the user can run a fresh audit on the updated text
-                resetCommentaryAndQCPanels(false);
+                // Reset stale Adversarial QC Audit results only for the modified target
+                resetCommentaryAndQCPanels(false, !applyToAnalysis);
                 const undoBtn = document.getElementById('appraisalUndoUpdateBtn');
                 if (undoBtn) undoBtn.classList.remove('hidden');
 
@@ -8294,10 +8294,23 @@ ${scopedHtml}
                 }
             }
 
-            function resetCommentaryAndQCPanels(clearCommentary = true) {
-                lastQCAuditData = null;
-                lastQCAuditScope = 'Clinical Analysis';
-                analysisQcPanelOpen = false;
+            function resetCommentaryAndQCPanels(clearCommentary = true, preserveAnalysisAudit = false) {
+                const keepAnalysisPanel = Boolean(
+                    preserveAnalysisAudit
+                    && !clearCommentary
+                    && analysisAuditStatus === 'verified'
+                    && lastQCAuditScope === 'Clinical Analysis'
+                );
+                if (!preserveAnalysisAudit) {
+                    analysisAuditStatus = 'unaudited';
+                }
+                commentaryAuditStatus = 'unaudited';
+                if (!keepAnalysisPanel) {
+                    lastQCAuditData = null;
+                    lastQCAuditScope = 'Clinical Analysis';
+                    lastQCAuditDiscrepancyCount = 0;
+                    analysisQcPanelOpen = false;
+                }
                 if (clearCommentary) {
                     resetAppraisalDiscuss();
                     toggleAppraisalDiscussPanel(false);
@@ -8307,28 +8320,30 @@ ${scopedHtml}
                         updateCommentaryCharCount();
                     }
                 }
-                ['', 'thinking_', 'analysis_'].forEach(prefix => {
-                    const qcSection = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
-                    const badge = document.getElementById(prefix ? `${prefix}QcIntegrityBadge` : 'qcIntegrityBadge');
-                    const scopeBadge = document.getElementById(prefix ? `${prefix}QcScopeBadge` : 'qcScopeBadge');
-                    const summaryVerdict = document.getElementById(prefix ? `${prefix}QcSummaryVerdict` : 'qcSummaryVerdict');
-                    const caveatBox = document.getElementById(prefix ? `${prefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
-                    const feed = document.getElementById(prefix ? `${prefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
-                    if (qcSection) qcSection.classList.add('hidden');
-                    if (badge) {
-                        badge.innerText = 'PENDING';
-                        badge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700';
-                    }
-                    if (scopeBadge) scopeBadge.innerText = 'Scope: Clinical Analysis';
-                    if (summaryVerdict) summaryVerdict.innerText = '';
-                    if (caveatBox) {
-                        caveatBox.innerHTML = '';
-                        caveatBox.classList.add('hidden');
-                    }
-                    if (feed) feed.innerHTML = '';
-                });
+                if (!keepAnalysisPanel) {
+                    ['', 'thinking_', 'analysis_'].forEach(prefix => {
+                        const qcSection = document.getElementById(prefix ? `${prefix}QcAuditSection` : 'qcAuditSection');
+                        const badge = document.getElementById(prefix ? `${prefix}QcIntegrityBadge` : 'qcIntegrityBadge');
+                        const scopeBadge = document.getElementById(prefix ? `${prefix}QcScopeBadge` : 'qcScopeBadge');
+                        const summaryVerdict = document.getElementById(prefix ? `${prefix}QcSummaryVerdict` : 'qcSummaryVerdict');
+                        const caveatBox = document.getElementById(prefix ? `${prefix}QcDesignCaveatBox` : 'qcDesignCaveatBox');
+                        const feed = document.getElementById(prefix ? `${prefix}QcDiscrepanciesFeed` : 'qcDiscrepanciesFeed');
+                        if (qcSection) qcSection.classList.add('hidden');
+                        if (badge) {
+                            badge.innerText = 'PENDING';
+                            badge.className = 'px-2.5 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700';
+                        }
+                        if (scopeBadge) scopeBadge.innerText = 'Scope: Clinical Analysis';
+                        if (summaryVerdict) summaryVerdict.innerText = '';
+                        if (caveatBox) {
+                            caveatBox.innerHTML = '';
+                            caveatBox.classList.add('hidden');
+                        }
+                        if (feed) feed.innerHTML = '';
+                    });
+                }
                 updateAuditButtonLabels();
-                updateCommentaryAuditStatusPill('unaudited');
+                refreshCommentaryAuditStatusPill();
             }
 
             function renderAppraisalResults(data) {
@@ -10575,11 +10590,15 @@ ${scopedHtml}
                     cc.innerText = `${ta.value.length} characters`;
                 }
                 updateAuditButtonLabels();
+                refreshCommentaryAuditStatusPill();
             }
 
             let lastQCAuditData = null;
             let lastQCAuditScope = 'Clinical Analysis';
             let analysisQcPanelOpen = false;
+            let analysisAuditStatus = 'unaudited';
+            let commentaryAuditStatus = 'unaudited';
+            let lastQCAuditDiscrepancyCount = 0;
 
             function updateAuditButtonLabels() {
                 const ta = document.getElementById('commentaryTextarea');
@@ -10600,15 +10619,47 @@ ${scopedHtml}
                 if (sec) sec.classList.add('hidden');
             }
 
-            function updateCommentaryAuditStatusPill(state = 'unaudited', discrepancyCount = 0) {
+            function refreshCommentaryAuditStatusPill() {
+                const ta = document.getElementById('commentaryTextarea');
+                const hasCommentary = Boolean(ta && ta.value.trim());
+                if (analysisAuditStatus === 'auditing' || commentaryAuditStatus === 'auditing') {
+                    updateCommentaryAuditStatusPill('auditing', 0, hasCommentary);
+                } else if (analysisAuditStatus === 'error' || commentaryAuditStatus === 'error') {
+                    updateCommentaryAuditStatusPill('error');
+                } else if (analysisAuditStatus === 'discrepancy' || commentaryAuditStatus === 'discrepancy') {
+                    updateCommentaryAuditStatusPill('discrepancy', lastQCAuditDiscrepancyCount);
+                } else if (analysisAuditStatus === 'caution' || commentaryAuditStatus === 'caution') {
+                    updateCommentaryAuditStatusPill('caution', lastQCAuditDiscrepancyCount);
+                } else if (analysisAuditStatus === 'verified' && commentaryAuditStatus === 'verified') {
+                    updateCommentaryAuditStatusPill('both_verified');
+                } else if (analysisAuditStatus === 'verified' && hasCommentary) {
+                    updateCommentaryAuditStatusPill('analysis_verified_audit_commentary');
+                } else if (analysisAuditStatus === 'verified') {
+                    updateCommentaryAuditStatusPill('verified');
+                } else {
+                    updateCommentaryAuditStatusPill('unaudited');
+                }
+            }
+
+            function updateCommentaryAuditStatusPill(state = 'unaudited', discrepancyCount = 0, includesCommentary = false) {
                 const pill = document.getElementById('commentaryAuditStatusPill');
                 if (!pill) return;
                 pill.disabled = false;
                 if (state === 'auditing') {
                     pill.disabled = true;
                     pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 cursor-wait flex items-center gap-1';
-                    pill.innerHTML = '<span>⏳</span> <span>Auditing Analysis...</span>';
+                    pill.innerHTML = includesCommentary
+                        ? '<span>⏳</span> <span>Auditing Analysis &amp; Commentary...</span>'
+                        : '<span>⏳</span> <span>Auditing Analysis...</span>';
                     pill.title = 'Adversarial QC audit in progress';
+                } else if (state === 'both_verified') {
+                    pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 transition cursor-pointer flex items-center gap-1';
+                    pill.innerHTML = '<span>✓</span> <span>Analysis &amp; Commentary Verified</span>';
+                    pill.title = 'Click to view Adversarial QC Audit results';
+                } else if (state === 'analysis_verified_audit_commentary') {
+                    pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700 hover:bg-sky-100 dark:hover:bg-sky-950/70 transition cursor-pointer flex items-center gap-1';
+                    pill.innerHTML = '<span>✓</span> <span>Analysis Verified · Audit Commentary</span>';
+                    pill.title = 'Clinical Analysis already passed audit — click to audit the new commentary';
                 } else if (state === 'verified') {
                     pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 transition cursor-pointer flex items-center gap-1';
                     pill.innerHTML = '<span>✓</span> <span>Analysis Verified</span>';
@@ -10635,7 +10686,10 @@ ${scopedHtml}
             }
 
             function handleCommentaryAuditPillClick() {
-                if (!lastQCAuditData || (lastQCAuditData.overall_integrity || '').toUpperCase() === 'AUDIT_ERROR') {
+                const ta = document.getElementById('commentaryTextarea');
+                const hasCommentary = Boolean(ta && ta.value.trim());
+                const needsCommentaryAudit = (analysisAuditStatus === 'verified' && hasCommentary && commentaryAuditStatus !== 'verified');
+                if (needsCommentaryAudit || !lastQCAuditData || (lastQCAuditData.overall_integrity || '').toUpperCase() === 'AUDIT_ERROR') {
                     runSecondaryQCAudit('commentary');
                     return;
                 }
@@ -10716,8 +10770,8 @@ ${scopedHtml}
                         ta.value = data.commentary;
                         updateCommentaryCharCount();
                     }
-                    // Clear any previous QC audit results so QC only runs when explicitly requested
-                    resetCommentaryAndQCPanels(false);
+                    // Clear stale commentary QC results while preserving Clinical Analysis verification status
+                    resetCommentaryAndQCPanels(false, true);
                     persistUserCommentaryToLibrary(false);
                 } catch (e) {
                     alert("Commentary generation failed: " + e.message);
@@ -10767,7 +10821,9 @@ ${scopedHtml}
                 if (qcBtnText) qcBtnText.innerText = "Auditing (temp=0.0)...";
                 if (qcBtnTextThinking) qcBtnTextThinking.innerText = "Auditing (temp=0.0)...";
                 if (qcBtnTextTop) qcBtnTextTop.innerText = "Auditing...";
-                updateCommentaryAuditStatusPill('auditing');
+                analysisAuditStatus = 'auditing';
+                if (draftText) commentaryAuditStatus = 'auditing';
+                refreshCommentaryAuditStatusPill();
 
                 const activePrefix = (sourceOrigin === 'thinking') ? 'thinking_' : ((sourceOrigin === 'analysis') ? 'analysis_' : '');
                 const targetQcSec = document.getElementById(activePrefix ? `${activePrefix}QcAuditSection` : 'qcAuditSection');
@@ -10816,7 +10872,9 @@ ${scopedHtml}
                     const data = await resp.json();
                     renderQCAuditResults(data, sourceOrigin, lastQCAuditScope);
                 } catch (e) {
-                    updateCommentaryAuditStatusPill('error');
+                    analysisAuditStatus = 'error';
+                    if (draftText) commentaryAuditStatus = 'error';
+                    refreshCommentaryAuditStatusPill();
                     alert("QC audit failed: " + e.message);
                 } finally {
                     if (qcBtnCommentary) qcBtnCommentary.disabled = false;
@@ -10832,16 +10890,19 @@ ${scopedHtml}
                 const integrity = (data.overall_integrity || 'VERIFIED').toUpperCase();
                 const discrepancies = data.discrepancies || [];
 
-                // Update persistent Commentary tab audit status pill
-                if (integrity === 'AUDIT_ERROR') {
-                    updateCommentaryAuditStatusPill('error');
-                } else if (integrity === 'VERIFIED') {
-                    updateCommentaryAuditStatusPill('verified', 0);
-                } else if (integrity === 'CAUTION') {
-                    updateCommentaryAuditStatusPill('caution', discrepancies.length);
-                } else {
-                    updateCommentaryAuditStatusPill('discrepancy', discrepancies.length);
+                // Update persistent Analysis & Commentary audit status independently
+                lastQCAuditDiscrepancyCount = discrepancies.length;
+                const auditedCommentary = (lastQCAuditScope === 'Analysis + Commentary');
+                const normalizedStatus = (integrity === 'AUDIT_ERROR')
+                    ? 'error'
+                    : (integrity === 'VERIFIED'
+                        ? 'verified'
+                        : (integrity === 'CAUTION' ? 'caution' : 'discrepancy'));
+                analysisAuditStatus = normalizedStatus;
+                if (auditedCommentary) {
+                    commentaryAuditStatus = normalizedStatus;
                 }
+                refreshCommentaryAuditStatusPill();
 
                 // Helper to populate a QC block
                 const populateQCBlock = (prefix, revealSection = true) => {
@@ -11095,7 +11156,7 @@ ${scopedHtml}
                         });
                     }
                     document.getElementById('appraisalUndoUpdateBtn')?.classList.remove('hidden');
-                    resetCommentaryAndQCPanels(false);
+                    resetCommentaryAndQCPanels(false, false);
                     alert("Applied fix to your Clinical Analysis! Prior QC results cleared so you can run a fresh audit.");
                     return;
                 }
@@ -11108,7 +11169,7 @@ ${scopedHtml}
                     ta.value = updated;
                     updateCommentaryCharCount();
                     document.getElementById('appraisalUndoUpdateBtn')?.classList.remove('hidden');
-                    resetCommentaryAndQCPanels(false);
+                    resetCommentaryAndQCPanels(false, true);
                     alert("Applied fix to your Commentary draft! Prior QC results cleared so you can run a fresh audit.");
                 } else {
                     incorporateAllQCFixes('commentary');
