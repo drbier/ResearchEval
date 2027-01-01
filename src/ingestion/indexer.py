@@ -823,6 +823,12 @@ def _detect_wide_table_bboxes(page) -> List[Tuple[float, float, float, float]]:
     """
     bboxes: List[Tuple[float, float, float, float]] = []
     try:
+        # Guard against vector-dense scientific figures (e.g., scatter/UMAP/flow cytometry plots
+        # containing thousands of vector paths) where PyMuPDF's O(N^2) geometric find_tables()
+        # blocks the Python GIL for 10-30+ seconds and triggers Uvicorn's multiprocess worker
+        # healthcheck SIGKILL (causing 502 Bad Gateway). Real academic tables have far fewer paths.
+        if len(page.get_drawings()) > 1500:
+            return []
         w = float(page.rect.width)
         finder = page.find_tables()
         for tbl in getattr(finder, "tables", []) or []:

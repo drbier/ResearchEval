@@ -15,11 +15,11 @@ DB_DIR = os.getenv("RESEARCH_EVAL_DATA_DIR", os.path.join(PROJECT_ROOT, "data"))
 os.makedirs(DB_DIR, exist_ok=True)
 DB_PATH = os.path.join(DB_DIR, "api_usage.db")
 
-# Google Gemini Official API Pricing Rates (per 1,000,000 tokens)
+# Google Gemini Official Paid Tier API Pricing Rates effective Jan 1, 2027 (per 1,000,000 tokens)
 PRICING_CONFIG = {
-    "gemini-3.8-flash": {"input": 0.15 / 1_000_000, "output": 0.60 / 1_000_000},
-    "gemini-3.5-flash-lite": {"input": 0.075 / 1_000_000, "output": 0.30 / 1_000_000},
-    "gemini-3-flash-preview": {"input": 0.15 / 1_000_000, "output": 0.60 / 1_000_000},
+    "gemini-3.8-flash": {"input": 1.50 / 1_000_000, "output": 7.50 / 1_000_000},
+    "gemini-3.5-flash-lite": {"input": 0.30 / 1_000_000, "output": 2.50 / 1_000_000},
+    "gemini-3-flash-preview": {"input": 1.50 / 1_000_000, "output": 7.50 / 1_000_000},
 }
 DEFAULT_RATES = PRICING_CONFIG["gemini-3.8-flash"]
 
