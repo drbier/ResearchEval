@@ -195,7 +195,11 @@
       "meta-analysis",
       "non-inferiority",
       "observational study",
-      "registry linkage"
+      "registry linkage",
+      "retrospective cohort",
+      "retrospective study",
+      "retrospective analysis",
+      "retrospective assessment"
     ],
     "applicable_standards": [
       "CONSORT 2010",
@@ -250,6 +254,11 @@
     "triggers": [
       "cohort study",
       "cohort",
+      "retrospective",
+      "retrospective cohort",
+      "retrospective study",
+      "retrospective analysis",
+      "retrospective assessment",
       "case-control",
       "cross-sectional",
       "observational",

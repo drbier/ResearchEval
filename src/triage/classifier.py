@@ -184,6 +184,30 @@ class TriageEngine:
         ):
             scores["FW_C"] = max(scores.get("FW_A", 0), scores.get("FW_B", 0), scores.get("FW_C", 0)) + 10
 
+        # 10. Preclinical Animal Model & Retrospective Human Cohort Guardrail (FW_C over FW_A):
+        # Prevents mouse/animal randomization ("mice were randomly assigned", "control group") or
+        # background "clinical trial" mentions in translational papers from routing retrospective
+        # observational human cohorts to FW_A (Human RCT).
+        has_preclinical_animal = bool(re.search(
+            r'\b(?:mouse models?|murine|mice|rat models?|xenografts?|preclinical)\b',
+            design_scope_text
+        ))
+        has_explicit_human_rct = bool(re.search(
+            r'\b(?:randomi[sz]ed controlled trial|double-blind|triple-blind|placebo-controlled|phase\s+(?:iii|3)\b|patients were random(?:ly|i[sz]ed)|participants were random(?:ly|i[sz]ed)|subjects were random(?:ly|i[sz]ed))\b',
+            design_scope_text
+        ))
+        has_retrospective_human = bool(re.search(
+            r'\b(?:retrospective\s+(?:assessment|cohort|study|analysis|review|evaluation)|observational\s+cohort|retrospectively\s+(?:assessed|evaluated|analyzed|reviewed))\b',
+            design_scope_text
+        ))
+        if not is_explicit_sr_meta and not has_explicit_human_rct:
+            if has_preclinical_animal:
+                scores["FW_A"] -= 15
+            if has_retrospective_human:
+                scores["FW_C"] = max(scores.get("FW_A", 0), scores.get("FW_C", 0)) + 10
+            elif has_preclinical_animal and ("cohort" in design_scope_text or scores.get("FW_C", 0) > 0):
+                scores["FW_C"] = max(scores.get("FW_A", 0), scores.get("FW_C", 0)) + 6
+
         # Resolve primary framework using scores and hierarchy rank
         valid_fw_ids = {f["framework_id"] for f in self.triage_matrix}
         manual_override_applied = False

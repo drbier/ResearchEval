@@ -210,6 +210,28 @@ class TestResearchEvalPipeline(unittest.TestCase):
         self.assertEqual(res_survey.primary_framework_id, "FW_J")
         self.assertIn("R_SURVEY_RESPONSE_BIAS", res_survey.applicable_rules)
 
+        # 4. Translational Mouse Model + Retrospective Human Cohort -> must resolve to FW_C, NOT FW_A
+        trans_header = "Alcohol use reduces the efficacy of anti-PD1 immunotherapy by disrupting antitumor immunity. Science Signaling."
+        trans_methods = (
+            "Here, we explored the link between alcohol use and ICI efficacy in mouse models of lung and bladder cancers "
+            "and performed a retrospective assessment of a cohort of patients with cancer receiving ICI therapy. "
+            "In mouse experiments, animals were randomly assigned to ethanol or water control group with blinded tumor measurement. "
+            "Prior clinical trial data established anti-PD-1 efficacy."
+        )
+        res_trans = engine.classify_text(trans_header, trans_methods)
+        self.assertEqual(res_trans.primary_framework_id, "FW_C")
+        self.assertIn("+TAG_COHORT", res_trans.sub_feature_tags)
+        self.assertIn("+TAG_IMMUNOTHERAPY", res_trans.sub_feature_tags)
+
+        # 5. Pure Human RCT that mentions prior retrospective studies in background -> must still resolve to FW_A
+        rct_header = "A Phase 3 Randomized Controlled Trial of Anti-PD-1 Therapy in Advanced Lung Cancer"
+        rct_methods = (
+            "In this multicenter, double-blind, placebo-controlled phase 3 trial, 540 patients were randomly assigned "
+            "1:1 to anti-PD-1 therapy or placebo. Previous retrospective studies suggested a potential benefit."
+        )
+        res_rct = engine.classify_text(rct_header, rct_methods)
+        self.assertEqual(res_rct.primary_framework_id, "FW_A")
+
     def test_09_pan_medical_triage_and_lexicon(self):
         """Verify pan-medical tagging (Cardiology, Nephrology, Neurology) and RECIST 1.1 lexicon values."""
         engine = TriageEngine(self.data_dir)
